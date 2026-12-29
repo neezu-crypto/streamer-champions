@@ -10,9 +10,7 @@ export const FULL = 10; // 이만큼 끝내면 임시를 떼고 순위에 들어
 export const SHIFT = 1000; // 화면에 보이는 레이팅 = 봇 점수 + 1000
 const K = 32; const NEAR = 150; const WIDE = 300; const REST = 3; // 최근 REST판에서 만난 봇은 쉰다
 const KEY = 'streamer-duel:rank'; const KEPT = 30;
-export const BASE = [['chobo', 'easy'], ['jungsu', 'normal'], ['gosu', 'hard'], ['dev', 'dev']].map(([ch, level]) => ({ id: ch, ch, level, score: SCORES[level], base: true }));
-// 레전드 봇. 배치경기에는 나오지 않는다. 그 뒤에는 직접 도전하거나, 맞는 스트리머 봇이 없고 점수가 높으면 만난다
-export const LEGEND = { id: 'faker', ch: 'faker', level: 'faker', score: SCORES.faker, base: true };
+export const BASE = [['chobo', 'easy'], ['jungsu', 'normal'], ['gosu', 'hard'], ['dev', 'dev'], ['faker', 'faker']].map(([ch, level]) => ({ id: ch, ch, level, score: SCORES[level], base: true }));
 
 // 점수 차이로 라운드 승률을 구하고, 3판 2선승의 경기 승률로 바꾼다. 라운드 승률을 그대로 쓰면 잘하는 사람의 레이팅이 부풀려진다
 export const winChance = (a, b) => { const p = expect(a, b); return p * p * (3 - 2 * p); };
@@ -26,7 +24,7 @@ export const placeFoe = (list) => (list.length ? closest(BASE, rate(list)) : BAS
 export function matchFoe(score, pool, recent = [], rnd = Math.random) {
   const free = pool.filter((p) => !recent.slice(-REST).includes(p.id));
   for (const range of [NEAR, WIDE]) { const list = free.filter((p) => Math.abs(p.score - score) <= range); if (list.length) return list[Math.floor(rnd() * list.length)]; }
-  return closest([...BASE, LEGEND], score);
+  return closest(BASE, score);
 }
 
 const good = (g) => g && typeof g.id === 'string' && [g.foe, g.w, g.l].every(Number.isFinite);
@@ -37,7 +35,7 @@ export function createRank(storage, pool, rnd = Math.random) {
   const save = () => { try { storage.setItem(KEY, JSON.stringify(d)); return true; } catch { return false; } };
   const results = () => d.games.map((g) => [g.foe, g.w, g.l]);
   const stage = () => (d.score === null ? 'place' : d.done < FULL ? 'temp' : 'full');
-  const find = (id) => pool.find((p) => p.id === id) || [...BASE, LEGEND].find((p) => p.id === id);
+  const find = (id) => pool.find((p) => p.id === id) || BASE.find((p) => p.id === id);
 
   // 경기 하나를 적는다. n은 버릇을 센 값이며, 나간 경기에는 없다. 나간 경기는 진 것으로 세지만 판 수에는 넣지 않는다
   function settle(w, l, result, n) {
@@ -58,9 +56,9 @@ export function createRank(storage, pool, rnd = Math.random) {
     rating: () => (d.score === null ? null : d.score + SHIFT),
     record: () => [d.wins, d.losses],
     habits: () => d.games.filter((g) => g.n).map((g) => ({ foe: g.foe, w: g.w, l: g.l, n: g.n })),
-    // 상대를 정하고 바로 저장한다. 상대를 본 뒤에는 바꿀 수 없다. legend면 레전드 봇에게 도전한다
-    begin(legend = false) {
-      const foe = stage() === 'place' ? placeFoe(results()) : legend ? LEGEND : matchFoe(d.score, pool, d.games.map((g) => g.id), rnd);
+    // 상대를 정하고 바로 저장한다. 상대를 본 뒤에는 바꿀 수 없다
+    begin() {
+      const foe = stage() === 'place' ? placeFoe(results()) : matchFoe(d.score, pool, d.games.map((g) => g.id), rnd);
       d.now = { id: foe.id, score: foe.score }; save(); return find(foe.id);
     },
     finish(rounds, winner, n) { return settle(rounds.filter((x) => x === 0).length, rounds.filter((x) => x === 1).length, winner === 0 ? 1 : winner === 1 ? 0 : 0.5, n); },

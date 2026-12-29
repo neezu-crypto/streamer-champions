@@ -284,13 +284,12 @@ function paintRank(mode) {
   const v = ranked; const ready = mode === 'ready';
   for (const id of ['rank-stage', 'rank-score', 'rank-dots', 'rank-info', 'rank-start']) $(id).hidden = !ready;
   $('rank-table').hidden = !ready; $('rank-need').hidden = mode !== 'need'; $('rank-agree').hidden = mode !== 'agree'; $('rank-wait').hidden = mode !== 'wait'; $('rank-habit').hidden = true; $('rank-more').hidden = !ready;
-  $('rank-legend').hidden = true; if (!ready) return;
+  if (!ready) return;
   text($('rank-stage'), v.stage === 'place' ? '배치경기' : v.stage === 'temp' ? '임시 레이팅' : '레이팅');
   text($('rank-score'), v.stage === 'place' ? `${v.done} / ${PLACE}` : String(v.rating));
   $('rank-dots').replaceChildren(...Array.from({ length: v.stage === 'full' ? 0 : v.stage === 'place' ? PLACE : FULL }, (_, i) => { const e = document.createElement('i'); e.className = i < v.done ? 'on' : ''; return e; }));
   text($('rank-info'), v.stage === 'place' ? `${PLACE}경기를 마치면 첫 레이팅과 내 봇이 생깁니다.` : v.stage === 'temp' ? `${v.wins}승 ${v.losses}패 · ${FULL - v.done}경기 더 하면 순위표에 들어갑니다.` : `${v.wins}승 ${v.losses}패 · ${v.place}위`);
   $('rank-habit').hidden = v.stage === 'place'; text($('rank-habit'), `내 봇${v.stage === 'temp' ? '(임시)' : ''}: ${v.habit.length ? v.habit.join(', ') : '고르게 싸웁니다'}`);
-  $('rank-legend').hidden = v.stage === 'place';
   text($('rank-start'), v.stage === 'place' ? '배치경기 시작' : '경기 시작'); text($('rank-clear'), link.online ? '랭킹 그만두기' : '시험 기록 지우기');
 }
 const onRank = () => !match && !$('rank').hidden;
@@ -306,21 +305,19 @@ function showRank(say = '') {
   if (match) goLobby(); $('lobby').hidden = true; $('rank').hidden = false; notice(say);
   if (home || account.on()) loadRank(say); else { paintRank('need'); account.open(); } // 인증을 마치면 이어서 연다
 }
-// legend면 레전드 봇에게 도전한다. 아니면 서버가 상대를 고른다
-async function playRank(legend = false) {
+async function playRank() {
   if (rankBusy) return;
-  if (!learned) { afterTutorial = () => playRank(legend); startTutorial(); return; }
-  rankBusy = true; for (const id of ['rank-start', 'rank-legend', 'next']) $(id).disabled = true; notice(legend ? '레전드 봇을 부르고 있습니다…' : '상대를 찾고 있습니다…');
+  if (!learned) { afterTutorial = playRank; startTutorial(); return; }
+  rankBusy = true; $('rank-start').disabled = true; $('next').disabled = true; notice('상대를 찾고 있습니다…');
   try {
-    const before = ranked; const g = await link.begin(mine, flip, legend); const { foe } = g; const name = before.name; const foeName = foe.name === name ? `상대 ${foe.name}` : foe.name;
-    start({ ...(g.seed === undefined ? {} : { seed: g.seed }), chars: [mine, foe.ch], levels: ['human', foe.level], flip, names: [name, foeName], rank: true, legend });
+    const before = ranked; const g = await link.begin(mine, flip); const { foe } = g; const name = before.name; const foeName = foe.name === name ? `상대 ${foe.name}` : foe.name;
+    start({ ...(g.seed === undefined ? {} : { seed: g.seed }), chars: [mine, foe.ch], levels: ['human', foe.level], flip, names: [name, foeName], rank: true });
   } catch (e) { if (match) showRank(); notice(excuse(e)); }
-  rankBusy = false; for (const id of ['rank-start', 'rank-legend', 'next']) $(id).disabled = false;
+  rankBusy = false; $('rank-start').disabled = false; $('next').disabled = false;
 }
-const again = (rec) => !!match.cfg.legend && rec.result.winner !== 0; // 레전드 봇을 이기지 못했으면 '다시 도전'이 된다
 async function finishRank(rec, id) {
   const mineMatch = match; const head = `라운드 ${rec.result.wins.join(' : ')}`;
-  text($('result-title'), titleOf(rec)); text($('result-sub'), `${head} · 점수를 계산하는 중…`); text($('next'), again(rec) ? '다시 도전' : '다음 경기'); text($('change'), '랭킹 화면'); text($('keep-this'), '보관'); $('keep-this').disabled = !library.all().some((x) => x.id === id);
+  text($('result-title'), titleOf(rec)); text($('result-sub'), `${head} · 점수를 계산하는 중…`); text($('next'), '다음 경기'); text($('change'), '랭킹 화면'); text($('keep-this'), '보관'); $('keep-this').disabled = !library.all().some((x) => x.id === id);
   $('next').disabled = true; $('result').hidden = false;
   try {
     const r = await link.finish(rec); const v = ranked = r.view; if (match !== mineMatch) return;
@@ -328,7 +325,7 @@ async function finishRank(rec, id) {
       text($('result-title'), r.first ? `첫 레이팅 ${v.rating}` : v.rating === null ? titleOf(rec) : `${titleOf(rec)} ${signed(r.diff)}`);
       text($('result-sub'), `${head} · ${r.first ? '배치경기를 마쳤습니다. 곧 내 임시 봇이 생깁니다' : v.rating === null ? `배치경기 ${v.done} / ${PLACE}` : `레이팅 ${v.rating - r.diff} → ${v.rating}${r.full ? ' · 이제 순위표에 들어갑니다' : v.stage === 'temp' ? ` · 임시 ${v.done} / ${FULL}` : v.place ? ` · ${v.place}위` : ''}`}`);
     }
-    match.scored = true; match.again = again(rec); $('next').disabled = false;
+    match.scored = true; $('next').disabled = false;
   } catch (e) {
     if (match !== mineMatch) return;
     text($('result-sub'), `${head} · ${excuse(e)}`); text($('next'), '결과 다시 보내기'); match.resend = () => finishRank(rec, id); $('next').disabled = false;
@@ -379,7 +376,7 @@ async function openRecent(who) {
   }));
 }
 $('rank-open').addEventListener('click', () => { $('name').value = cleanName($('name').value); try { store.setItem(NAME_KEY, $('name').value); } catch { /* 저장이 안 되면 다음에 다시 적으면 된다 */ } showRank(); });
-$('rank-start').addEventListener('click', () => playRank()); $('rank-legend').addEventListener('click', () => playRank(true)); $('rank-back').addEventListener('click', () => goLobby());
+$('rank-start').addEventListener('click', playRank); $('rank-back').addEventListener('click', () => goLobby());
 for (const id of ['rank-table', 'board-open']) $(id).addEventListener('click', openBoard); $('board-back').addEventListener('click', paintBoard); $('close-board').addEventListener('click', () => $('board').close());
 $('rank-join').addEventListener('click', async () => { $('rank-join').disabled = true; try { ranked = (await link.join()).view; if (onRank()) { paintRank('ready'); notice(''); } } catch (e) { notice(excuse(e)); } $('rank-join').disabled = false; });
 $('rank-clear').addEventListener('click', async () => {
@@ -525,7 +522,7 @@ $('logout').addEventListener('click', async () => { if (confirm('로그아웃할
 if (!pcOnly) account.peek();
 $('skip').addEventListener('click', endTutorial);
 $('again').addEventListener('click', () => (match.tutorial ? startTutorial() : start(match.cfg))); // 같은 상대와 처음부터
-$('next').addEventListener('click', () => (match.cfg.rank ? (match.scored ? playRank(match.again) : match.resend?.()) : match.cfg.persona ? playPersona(match.cfg.persona.watch, match.cfg.chars[0], match.cfg.persona.name, match.cfg.flip) : match.cfg.duel ? (DUEL[match.cfg.duel].log.done() ? saveDuel(match.cfg.duel) : start(duelMatch(match.cfg.duel, match.cfg.chars[0], match.cfg.names[0], match.cfg.flip))) : match.cfg.measure ? (measure.done() ? saveMeasure() : start(measureMatch())) : play(match.cfg.chars[0], match.cfg.names[0], match.cfg.flip))); // 상대를 새로 정한다
+$('next').addEventListener('click', () => (match.cfg.rank ? (match.scored ? playRank() : match.resend?.()) : match.cfg.persona ? playPersona(match.cfg.persona.watch, match.cfg.chars[0], match.cfg.persona.name, match.cfg.flip) : match.cfg.duel ? (DUEL[match.cfg.duel].log.done() ? saveDuel(match.cfg.duel) : start(duelMatch(match.cfg.duel, match.cfg.chars[0], match.cfg.names[0], match.cfg.flip))) : match.cfg.measure ? (measure.done() ? saveMeasure() : start(measureMatch())) : play(match.cfg.chars[0], match.cfg.names[0], match.cfg.flip))); // 상대를 새로 정한다
 for (const [foe, { log, key }] of Object.entries(DUEL)) {
   $(`${key}-start`).addEventListener('click', () => { $('name').value = cleanName($('name').value); start(duelMatch(foe, mine, myName(), flip)); });
   $(`${key}-save`).addEventListener('click', () => saveDuel(foe));
