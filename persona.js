@@ -5,10 +5,11 @@ import { STYLES } from './ai.js';
 import { cloneConfig, POWER } from './clone.js';
 import { SCORES, expect, rate } from './growth.js';
 import { playOut } from './match.js';
-import { createWatch, traits, watchRecord } from './traits.js';
+import { ACTS, createWatch, traits, watchRecord } from './traits.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const NAMES = Object.keys(STYLES);
+const FOLLOWS = [['dash', 0], ['shot', 1], ['counter', 2], ['hop', 4]]; // 파고든 뒤(raid)는 after가 맡는다
 const BOTS = [['chobo', 'easy'], ['jungsu', 'normal'], ['gosu', 'hard'], ['dev', 'dev'], ['faker', 'faker']];
 const nearest = (score) => BOTS.slice().sort((a, b) => Math.abs(SCORES[a[1]] - score) - Math.abs(SCORES[b[1]] - score));
 // 서로 다른 버릇을 견줄 수 있게 나누는 폭
@@ -16,12 +17,18 @@ export const SPREAD = { dash: 4, shot: 4, raid: 3.5, hop: 3, counter: 2.5, gap: 
 export const KEYS = Object.keys(SPREAD);
 export const apart = (a, b, keys = KEYS) => Math.sqrt(keys.reduce((n, k) => n + Math.min(3, Math.abs(a[k] - b[k]) / SPREAD[k]) ** 2, 0) / keys.length);
 
+// 공격 패턴이 닮은 정도(항목마다 0~1). 다음 행동은 겹치는 비율로, 나머지는 작은 쪽 ÷ 큰 쪽으로 잰다. 목표는 항목마다 0.8 이상
+export function alike(a, b) {
+  const part = (k, soft) => (Math.min(a[k], b[k]) + soft) / (Math.max(a[k], b[k]) + soft);
+  return { ...Object.fromEntries(ACTS.map((k, i) => [`after${k}`, a.next[i].reduce((n, v, j) => n + Math.min(v, b.next[i][j]), 0)])), dash: part('dash', 1), shot: part('shot', 1), counter: part('counter', 1), raid: part('raid', 1), hop: part('hop', 1), dashAt: part('dashAt', 0), shotAt: part('shotAt', 0), chain: part('chain', 0) };
+}
+
 // 경기 하나를 저장할 만큼 줄인다. foe는 상대의 점수
 export const digestPersona = (rec, foe, who = 0) => ({ foe, w: rec.result.rounds.filter((x) => x === who).length, l: rec.result.rounds.filter((x) => x === 1 - who).length, n: watchRecord(rec, who) });
 // 버릇은 계속 변하므로 최근 경기일수록 크게 센다. HALF판 전의 경기는 절반만 반영한다. games는 오래된 것부터
 export const HALF = 6;
 export function goalOf(games, half = HALF) {
-  const aged = games.map((g, i) => { const w = 0.5 ** ((games.length - 1 - i) / half); return Object.fromEntries(Object.entries(g.n).map(([k, v]) => [k, v * w])); });
+  const aged = games.map((g, i) => { const w = 0.5 ** ((games.length - 1 - i) / half); return Object.fromEntries(Object.entries(g.n).map(([k, v]) => [k, Array.isArray(v) ? v.map((x) => x * w) : v * w])); });
   return { score: rate(games.map((g) => [g.foe, g.w, g.l])), trait: traits(aged), foes: games.map((g) => nearest(g.foe)[0]) };
 }
 
@@ -35,7 +42,7 @@ export function buildPersona(games, ch, { seed = 1, rounds = 9, score = null } =
   const goal = goalOf(games); if (Number.isFinite(score)) goal.score = score; const want = goal.trait; const refs = nearest(goal.score).filter(([id]) => id !== 'faker').slice(0, 2);
   let id = seed; let power = clamp(goal.score / 901, ...POWER);
   const h = { dash: 1, shot: 1, raid: 1, hop: 1, counter: 1, gap: 0, aim: 1, ward: 0.05, chain: clamp(Math.sqrt(want.chain), 0.05, 0.97) };
-  const t = { taste: Object.fromEntries(NAMES.map((n) => [n, 1])), snap: 0.03, hand: want.hand, side: 1, evade: [want.evB, want.evL, want.evR], after: [want.inDash, want.inShot, want.inCounter], ultWait: want.ultWait, ultNear: 0.66, low: { dash: want.lowDash, gap: want.lowGap }, open: { dash: 1, shot: 1, evade: 1, gap: 0 } };
+  const t = { taste: Object.fromEntries(NAMES.map((n) => [n, 1])), snap: 0.03, hand: want.hand, side: 1, evade: [want.evB, want.evL, want.evR], after: [want.inDash, want.inShot, want.inCounter], ultWait: want.ultWait, ultNear: 0.66, low: { dash: want.lowDash, gap: want.lowGap }, open: { dash: 1, shot: 1, evade: 1, gap: 0 }, tie: goal.score > 700 ? 0.5 : 0.8, reach: 310, stand: want.shotAt, next: Object.fromEntries(FOLLOWS.map(([k, i]) => [k, want.next[i].slice()])), pause: Object.fromEntries(FOLLOWS.map(([k, i]) => [k, want.pause[i]])) };
   const play = (cfg, foe) => { const w = createWatch(); const { state } = playOut({ seed: id++, chars: [ch, foe[0]], levels: [cfg, foe[1]], flip: id % 2 === 0 }, (s) => w.see(s)); return { n: w.n(), w: state.rounds.filter((x) => x === 0).length, l: state.rounds.filter((x) => x === 1).length }; };
   const sample = (cfg, count) => { const out = []; for (let k = 0; k < count; k++) out.push(play(cfg, goal.foes[Math.floor((k + 0.5) * goal.foes.length / count)] || refs[0]).n); return traits(out); };
   const ratio = (a, b, soft, pow) => ((a + soft) / (b + soft)) ** pow;
@@ -65,8 +72,14 @@ export function buildPersona(games, ch, { seed = 1, rounds = 9, score = null } =
     t.ultWait = clamp(t.ultWait * ratio(want.ultWait, got.ultWait, 40, 0.9 * e), 0, 1500); t.ultNear = clamp(t.ultNear * ratio(want.ultGap, got.ultGap, 30, 1.2 * e), 0.25, 1.2);
     t.low = { dash: clamp(t.low.dash * ratio(want.lowDash, got.lowDash, 0.1, 0.7 * e), 0.1, 6), gap: clamp(t.low.gap + (want.lowGap - got.lowGap) * 0.6 * e, -300, 300) };
     t.open = { dash: clamp(t.open.dash * ratio(want.opDash, got.opDash, 0.1, 0.8 * e), 0.02, 12), shot: clamp(t.open.shot * ratio(want.opShot, got.opShot, 0.1, 0.8 * e), 0.02, 12), evade: clamp(t.open.evade * ratio(want.opEvade, got.opEvade, 0.1, 0.8 * e), 0.02, 12), gap: clamp(t.open.gap + (want.opGap - got.opGap) * 0.7 * e, -350, 350) };
+    for (const [k, j] of FOLLOWS) { // 다음 행동의 비율과 그때까지 걸리는 시간
+      t.next[k] = t.next[k].map((v, m) => clamp(v * ratio(want.next[j][m], got.next[j][m], 0.03, 0.8 * e), 0.002, 1)); const all2 = t.next[k].reduce((a, b) => a + b, 0); t.next[k] = t.next[k].map((v) => v / all2);
+      t.pause[k] = clamp(t.pause[k] + (want.pause[j] - got.pause[j]) * 0.6 * e, 0, 400);
+    }
+    t.reach = clamp(t.reach + (want.dashAt - got.dashAt) * e, 180, 480); t.stand = clamp(t.stand + (want.shotAt - got.shotAt) * e, 180, 580);
     let gap = 0; let n = 0; for (let k = 0; k < 16; k++) { const foe = refs[k % 2]; const m = play(personaConfig(power, h, t), foe); gap += m.w - (m.w + m.l) * expect(goal.score, SCORES[foe[1]]); n += m.w + m.l; }
     power = clamp(power - (gap / n) * 1.5 * e, ...POWER);
+    if (power > 1.35) t.tie = Math.max(0.2, t.tie * 0.85); // 판단력을 한도까지 올려도 약하면 패턴을 덜 지킨다. 실력이 먼저다
     if (i >= rounds / 2) kept.push(structuredClone({ h, t }));
   }
   const mean = (list) => (typeof list[0] === 'number' ? list.reduce((a, b) => a + b, 0) / list.length : Array.isArray(list[0]) ? list[0].map((_, i) => mean(list.map((v) => v[i]))) : Object.fromEntries(Object.keys(list[0]).map((k) => [k, mean(list.map((v) => v[k]))])));
@@ -78,6 +91,7 @@ export function buildPersona(games, ch, { seed = 1, rounds = 9, score = null } =
     const cfg = personaConfig(p, last.h, last.t); let gap = 0; let info = 0;
     for (let k = 0; k < 32; k++) { const foe = refs[k % 2]; const m = play(cfg, foe); const q = expect(goal.score, SCORES[foe[1]]); gap += m.w - (m.w + m.l) * q; info += (m.w + m.l) * q * (1 - q); }
     p = clamp(p - (gap / Math.max(info, 4)) * 0.45 / (1 + i * 0.3), ...POWER);
+    if ((i === 2 || i === 4) && p > POWER[1] * 0.97) last.t = { ...last.t, tie: last.t.tie * 0.65, reach: last.t.reach + (310 - last.t.reach) * 0.3, stand: last.t.stand + (400 - last.t.stand) * 0.3 }; // 그래도 약하면 패턴을 더 푼다
     if (i >= 4) { sum += p; weight++; }
   }
   return JSON.parse(JSON.stringify(personaConfig(sum / weight, last.h, last.t), (k, v) => (typeof v === 'number' ? +v.toFixed(4) : v)));

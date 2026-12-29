@@ -49,6 +49,15 @@ export function createBot(seed, level, me) {
     if (n < T.evade[0] && !edge) { x = -tx; y = -ty; } else { const left = n < T.evade[0] ? chance(0.5) : n < T.evade[0] + T.evade[1]; x = left ? ty : -ty; y = left ? -tx : tx; if (f.x + x * 260 < 60 || f.x + x * 260 > AW - 60 || f.y + y * 260 < 60 || f.y + y * 260 > AH - 60) { x = -x; y = -y; } }
     return { x: f.x + x * 260, y: f.y + y * 260 };
   };
+  // 어떤 행동 뒤에 무엇을 하는지까지 따라 한다(T.next가 있는 봇만). 방금 한 행동을 보고 다음 행동과 그때까지 걸리는 시간을 주인의 비율로 정한다
+  const NEXT = T?.next ? ['dash', 'shot', 'counter', 'raid', 'hop'] : null; let goal = null; let did = { st: '', t: 0 };
+  const plot = (s, f, o) => {
+    const mine = f.st === 'dash' && f.step !== 1 ? '' : ['dash', 'shot', 'counter', 'evade'].includes(f.st) ? f.st : ''; const began = mine && (did.st !== f.st || f.t < did.t); did = { st: f.st, t: f.t }; if (!began) return;
+    let kind = mine; if (mine === 'evade') { const x = o.x - f.x; const y = o.y - f.y; const a = x * f.dx + y * f.dy; kind = a > 0 && a >= Math.abs(x * f.dy - y * f.dx) ? 'raid' : 'hop'; }
+    goal = null; const row = T.next[kind]; if (!row || !chance(T.tie)) return; // 파고든 뒤는 T.after가 정한다
+    let n = rnd() * row.reduce((a, b) => a + b, 0); let how = 0; while (how < 4 && (n -= row[how]) > 0) how++;
+    const at = s.frame + Math.round(T.pause[kind] * range(0.6, 1.1)); goal = { how: NEXT[how], at, until: at + (how ? 100 : 160) }; // 돌진은 붙으러 가는 시간이 더 든다
+  };
   const names = Object.keys(STYLES); const taste = Object.fromEntries(names.map((n) => [n, T ? T.taste[n] : 1])); let hold = 0; let raid = null; // 파고든 뒤 할 일 { until, how }
    // 레전드 봇(wary)만: 상대가 회피로 다가올 때 할 일을 섞고, 통한 것은 늘리고 당한 것은 줄인다. shy는 반격에 자주 걸릴수록 작아져 먼저 돌진하기를 참는다
   const W = cfg.wary || null; const mood = W ? { ...W.mix } : null; let bet = null; let shy = 1; let burnt = -999;
@@ -177,7 +186,7 @@ export function createBot(seed, level, me) {
       }
     }
     if (o.st === 'dash' && o.step === 1 && o.stage !== 'recover' && d < 330 && once(`d${s.frame - o.t}`, cfg.parry ?? cfg.react * 0.7)) { // parry·riposte는 레전드 봇만 따로 정한다
-      const how = !f.cd[2] && chance(cfg.riposte ?? 0.55) ? 'counter' : !f.cd[3] ? 'evade' : 'step';
+      const how = !f.cd[2] && chance(cfg.riposte ?? (NEXT ? Math.min(0.8, 0.55 * cfg.habit.counter) : 0.55)) ? 'counter' : !f.cd[3] ? 'evade' : 'step';
       react = { how, at: s.frame + 1, to: T && how === 'evade' ? slip(f, (o.x - f.x) / (d || 1), (o.y - f.y) / (d || 1)) : { x: f.x - o.dy * orbit * 220, y: f.y + o.dx * orbit * 220 } };
       return;
     }
@@ -198,7 +207,7 @@ export function createBot(seed, level, me) {
   function shiftTrait(s, f) {
     const v = s.f[foe]; let n = rnd() * names.reduce((a, b) => a + taste[b], 0); let name = names[names.length - 1];
     for (const x of names) if ((n -= taste[x]) <= 0) { name = x; break; }
-    const k = suit({ ...cfg.kite, ...STYLES[name], ...cfg.own }); k.turn *= T.side; k.after = T.after; k.ultNear = T.ultNear;
+    const k = suit({ ...cfg.kite, ...STYLES[name], ...cfg.own }); k.turn *= T.side; k.after = T.after; k.ultNear = T.ultNear; if (NEXT) { k.strike *= T.reach / 310; k.far = Math.max(330, k.far + T.stand - 400); }
     style = { name, round: s.round, until: s.frame + Math.round(range(cfg.mix[0], cfg.mix[1])), hp: f.hp, foeHp: v.hp, k, low: tint(k, T.low), start: tint(k, T.open) };
     twist();
   }
@@ -248,7 +257,7 @@ export function createBot(seed, level, me) {
   function kite(s, f, o, d) {
     // 정한 시간이 지났거나, 이 방식으로 크게 맞았으면 바꾼다
     if (cfg.mix && (!style || s.frame > style.until || style.hp - f.hp > 170 + (s.f[foe].hp < style.foeHp ? style.foeHp - s.f[foe].hp : 0))) shift(s, f);
-    const k = pace(s, f, T ? (clock <= 180 ? style.start : f.hp < s.f[foe].hp - 150 ? style.low : style.k) : style ? style.k : cfg.kite);
+    let k = pace(s, f, T ? (clock <= 180 ? style.start : f.hp < s.f[foe].hp - 150 ? style.low : style.k) : style ? style.k : cfg.kite);
     if (o.st === 'shot' && o.t < 4) shotAt = s.frame;
     if (cfg.mix && s.frame < hold) return 0; // 비키는 중에는 마음을 바꾸지 않는다
     const nx = (o.x - f.x) / (d || 1); const ny = (o.y - f.y) / (d || 1);
@@ -270,14 +279,25 @@ export function createBot(seed, level, me) {
       }
     }
     // 상대가 돌진하거나 구르는 틈을 노려 던지는 버릇. 멈출 자리를 겨눈다
-    if (T?.snap && !f.cd[1] && d > 150 && d < 500 && (o.st === 'dash' || o.st === 'evade') && chance(T.snap)) {
+    if (T?.snap && !f.cd[1] && d > 150 && d < 500 && (o.st === 'dash' || o.st === 'evade') && (!goal || goal.how === 'shot') && chance(T.snap)) {
       const left = o.st === 'evade' ? 17 * Math.max(0, 15 - o.t) : 14 * Math.max(0, 9 - o.t); const e = cfg.aim * 0.6;
       return act(cast(BTN.SHOT, { x: o.x + o.dx * left + range(-e, e), y: o.y + o.dy * left + range(-e, e) }));
     }
     if (W && o.st === 'evade' && d < 480 && -(o.dx * nx + o.dy * ny) > 0.5) { const key = `v${s.frame - o.t}`; if (!rolled.has(key)) { rolled.add(key); return meetEvade(s, f, o, nx, ny); } }
     if (--calm > 0) return drift(s, f, o, d, k);
+    const g = goal && s.frame < goal.until ? goal : null;
+    if (g) { // 정해 둔 다음 행동만 노린다. 때가 되기 전에는 자리만 잡는다
+      k = { ...k, press: 0, meet: 0, open: 0, snipe: 0, poke: 0, side: 0, ward: 0, guard: 0, raid: 0, hop: 0 };
+      if (s.frame >= g.at) {
+        if (g.how === 'dash') { if (!f.cd[0] && !safe && o.st !== 'counter' && near < T.reach && chance(0.3)) return act(cast(BTN.DASH, aimAt(s, f, o, 8 + Math.max(0, near - 90) / 20, 0.6))); if (d > T.reach * 0.8) { k.gap = T.reach * 0.5; k.turn *= 0.3; k.feint = 0; } }
+        if (g.how === 'shot') { if (!f.cd[1] && !safe && d > Math.min(260, T.stand * 0.75) && d < Math.max(620, T.stand + 90) && chance(open || straight ? 0.3 : 0.1)) return act(cast(BTN.SHOT, aimAt(s, f, o, COMMON.shot.s + d / COMMON.shot.v))); k.gap = T.stand; }
+        if (g.how === 'counter') { if (!f.cd[2] && !safe && d < 330 && chance(coming > 0.2 ? 0.2 : 0.05)) return act(cast(BTN.COUNTER, o)); if (d > 300) k.gap = 230; }
+        if (g.how === 'raid') { k.raid = 0.3; if (d < 330) k.gap = 420; }
+        if (g.how === 'hop' && !f.cd[3] && d < 460 && chance(0.12)) return act(cast(BTN.EVADE, slip(f, nx, ny)));
+      }
+    }
     // 한동안 조용했거나 지고 있으면 파고든다. 서로 거리만 두면 경기가 늘어진다
-    const hunt = quiet > k.wait * (f.hp < s.f[foe].hp ? 0.45 : 1) * (k.rush || 1);
+    const hunt = !g && quiet > k.wait * (f.hp < s.f[foe].hp ? 0.45 : 1) * (k.rush || 1);
     if (f.gauge >= MAX_GAUGE && !safe && (!T || fullFor > ultHold)) {
       const spec = FIGHTERS[f.ch].ult; const reach = (spec.kind === 'chair' ? 620 : spec.range - 60) * k.ultNear;
       if (d < reach && (cfg.mix ? o.evadeCd > 45 && (open || (straight && d < 330)) : open || o.evadeCd > 60 || chance(0.01))) return act(cast(BTN.ULT, aimAt(s, f, o, spec.kind === 'march' ? (spec.s + (d / spec.space) * spec.gap) * 0.7 : (spec.slam || spec.s) * 0.6, 0.7)));
@@ -292,8 +312,8 @@ export function createBot(seed, level, me) {
       const q = SPEED * (cfg.delay + COMMON.shot.s + d / COMMON.shot.v) * k.track * range(0.85, 1.15); const e = cfg.aim;
       return act(cast(BTN.SHOT, { x: o.x + o.dx * q + range(-e, e), y: o.y + o.dy * q + range(-e, e) }));
     }
-    if (!f.cd[1] && !safe && d > 200 && d < k.far && chance(open ? (T ? Math.min(0.5, 0.5 * cfg.habit.shot) : 0.5) : cfg.mix ? (straight ? k.snipe * 4 : k.poke * 0.25) : coming > 0.6 ? k.snipe : k.poke)) return act(cast(BTN.SHOT, aimAt(s, f, o, COMMON.shot.s + d / COMMON.shot.v)));
-    if (T && cfg.habit.counter > 3 && !f.cd[2] && d < 300 && !safe && chance((cfg.habit.counter - 3) * 0.002)) return act(cast(BTN.COUNTER, o)); // 반격을 아주 자주 쓰는 사람
+    if (!f.cd[1] && !safe && d > 200 && d < k.far && chance(g ? 0 : open ? (T ? Math.min(0.5, 0.5 * cfg.habit.shot) : 0.5) : cfg.mix ? (straight ? k.snipe * 4 : k.poke * 0.25) : coming > 0.6 ? k.snipe : k.poke)) return act(cast(BTN.SHOT, aimAt(s, f, o, COMMON.shot.s + d / COMMON.shot.v)));
+    if (T && !g && cfg.habit.counter > 3 && !f.cd[2] && d < 300 && !safe && chance((cfg.habit.counter - 3) * 0.002)) return act(cast(BTN.COUNTER, o)); // 반격을 아주 자주 쓰는 사람
     if (k.guard && !f.cd[2] && d < 340 && o.st === 'walk' && coming > 0.2 && chance(k.guard)) return act(cast(BTN.COUNTER, o));
     if (k.raid && !f.cd[3] && !f.cd[0] && !safe && near > 300 && near < 520 && chance(k.sly ? (s.frame - shotAt < COMMON.shot.cd - 15 ? k.raid * k.sly : k.raid * 0.1) : k.raid)) { // 비스듬히 회피로 붙고, 끝나자마자 돌진한다. sly는 시험용 대역만 쓴다(상대가 쏜 직후를 노림)
       const [a, b, c] = k.after; const n = rnd(); raid = { until: s.frame + 42, how: n < a ? 'dash' : n < a + b ? 'shot' : n < a + b + c ? 'counter' : 'back' };
@@ -384,10 +404,11 @@ export function createBot(seed, level, me) {
   return think;
   function think(s) {
     seen.push(see(s, foe)); if (seen.length > cfg.delay + 1) seen.shift();
-    if (s.round !== round) { round = s.round; plan = null; react = null; rolled = new Set(); quiet = 0; moveAt = 0; calm = 0; hold = 0; raid = null; bet = null; shots = []; shotAt = -999; if (style) style.until = 0; }
+    if (s.round !== round) { round = s.round; plan = null; react = null; rolled = new Set(); quiet = 0; moveAt = 0; calm = 0; hold = 0; raid = null; goal = null; bet = null; shots = []; shotAt = -999; if (style) style.until = 0; }
     const f = s.f[me]; const o = seen[0];
     if (W && s.phase === 'fight') learn(s, f);
     if (T) { if (s.phase === 'fight' && !s.cut) clock++; else if (s.phase !== 'fight') clock = 0; if (f.gauge >= MAX_GAUGE) { if (!fullFor++) ultHold = T.ultWait * range(0.4, 1.6); } else fullFor = 0; }
+    if (NEXT && s.phase === 'fight' && !s.cut) plot(s, f, o);
     if (s.phase !== 'fight' || o.phase !== 'fight' || s.cut) return 0;
     quiet = f.st === 'hurt' || o.st === 'hurt' || o.st === 'launch' ? 0 : quiet + 1;
     if (f.st === 'dash' && f.hit) {
