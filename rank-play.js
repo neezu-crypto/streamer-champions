@@ -18,8 +18,8 @@ export function createOnline(store, call) {
     online: true,
     async load() { const q = held(); if (q) { try { await send(q); } catch (e) { if (held()) throw e; } } return call({ action: 'state' }); },
     join: () => call({ action: 'join', agreed: true }),
-    async begin(ch, flip) {
-      const { game: g, left } = await call({ action: 'begin', ch, flip, version: RANK_VERSION }); game = g;
+    async begin(ch, flip, legend = false) {
+      const { game: g, left } = await call({ action: 'begin', ch, flip, legend, version: RANK_VERSION }); game = g;
       return { seed: g.seed, foe: { ch: g.foe, level: g.level, name: g.base ? FIGHTERS[g.name].name : `${g.name} 봇`, rating: g.rating }, left };
     },
     async finish(rec) { const q = { mid: game.mid, in: rec.in[0] }; hold(q); return send(q); },
@@ -35,7 +35,7 @@ export function createLocal(store, pool, name) {
   return {
     online: false,
     async load() { rank = createRank(store, pool); return { view: view(), left: rank.left ? rank.left.diff : null }; },
-    async begin() { foe = rank.begin(); return { seed: undefined, foe: { ch: foe.ch, level: foe.base ? foe.level : foe.cfg, name: foe.base ? FIGHTERS[foe.ch].name : foe.name, rating: foe.score + SHIFT }, left: null }; },
+    async begin(ch, flip, legend = false) { foe = rank.begin(legend); return { seed: undefined, foe: { ch: foe.ch, level: foe.base ? foe.level : foe.cfg, name: foe.base ? FIGHTERS[foe.ch].name : foe.name, rating: foe.score + SHIFT }, left: null }; },
     async finish(rec) { const r = rank.finish(rec.result.rounds, rec.result.winner, digestPersona(rec, foe.score).n); return { ...r, view: view() }; },
     async quit() { const r = rank.quit(); return { view: view(), diff: r ? r.diff : 0 }; },
     async board() { return { rows: rank.table(name()), need: Math.max(0, FULL - rank.done()) }; },
