@@ -7,6 +7,8 @@ import { DEV_VERSION, FAKER_VERSION, TOTAL, WARM, createDuel, createMeasure, foe
 import { setup } from './match.js';
 import { NEED, pickRecords } from './records.js';
 import { FULL, PLACE } from './rank.js';
+import { NICK } from './names.js';
+import { drawHead, paletteOf } from './rig.js';
 import { createLocal, createOnline } from './rank-play.js';
 import { FORMAT, createLibrary, openReplay } from './replay.js';
 import { createRenderer } from './render.js';
@@ -45,9 +47,10 @@ const NAME_KEY = 'streamer-duel:name'; const NAME_MAX = 8;
 const cleanName = (v) => [...v.replace(/[\p{C}\s]+/gu, ' ').trim()].slice(0, NAME_MAX).join('').trim();
 let mine = 'jungsu'; // 내 캐릭터
 let flip = false; // 오른쪽에서 시작하는지
-const myName = () => cleanName($('name').value) || FIGHTERS[mine].name;
+const myName = () => cleanName($('name').value) || NICK[mine];
 const growth = createGrowth(store); // 실력 점수와 버릇, 이긴 상대. 이 브라우저에만 남는다
 const showScore = (v) => `${Math.max(0, v)}점`;
+const SCORE_FROM = 5; // 몇 판 안 한 점수는 크게 흔들려, 이만큼 쌓인 뒤부터 보여 준다
 const upNext = () => nextFoe(growth.beaten(), growth.score());
 const foeTitle = (id) => (id === CLONE ? '나의 클론' : FIGHTERS[id].name);
 
@@ -145,15 +148,20 @@ const input = createInput(view, renderer.toWorld, playing);
 function paintLobby() {
   for (const b of $('pick').children) b.setAttribute('aria-pressed', String(b.value === mine));
   for (const b of $('side').children) b.setAttribute('aria-pressed', String((b.value === 'right') === flip));
-  $('name').placeholder = FIGHTERS[mine].name;
-  text($('foe-note'), growth.count() ? `실력 점수 ${showScore(growth.score())} · 다음 상대: ${foeTitle(upNext())}` : '초보 봇부터 시작합니다. 이기면 더 강한 상대가 나옵니다.');
+  $('name').placeholder = `${NICK[mine]} (8자까지)`;
+  text($('foe-note'), `${growth.count() >= SCORE_FROM ? `실력 점수 ${showScore(growth.score())} · ` : ''}다음 상대: ${foeTitle(upNext())}`);
   readyClone(mine);
   if (lobby?.f[0].ch !== mine || !!lobby.flip !== flip) { lobby = createState({ seed: 1, chars: [mine, mine], flip }); lobby.f[1].x = -9999; } // 상대는 아직 보이지 않게 화면 밖에 둔다
   paintMeasure();
   dirty = true;
 }
+function face(id) { // 고르는 칸의 얼굴 그림
+  const cv = document.createElement('canvas'); cv.width = 176; cv.height = 144; const c = cv.getContext('2d');
+  c.fillStyle = paletteOf(id, false).main; c.globalAlpha = 0.45; c.fillRect(0, 0, 176, 144); c.globalAlpha = 1;
+  c.translate(88, 98); c.scale(0.98, 0.98); drawHead(c, id, false, 'normal'); return cv;
+}
 for (const id of FIGHTER_IDS) {
-  const b = document.createElement('button'); b.type = 'button'; b.value = id; b.textContent = FIGHTERS[id].name;
+  const b = document.createElement('button'); b.type = 'button'; b.value = id; b.append(face(id), NICK[id]);
   b.addEventListener('click', () => { mine = id; paintLobby(); });
   $('pick').append(b);
 }
@@ -162,7 +170,7 @@ $('name').value = cleanName(store.getItem(NAME_KEY) || '');
 $('name').addEventListener('input', () => { dirty = true; });
 
 function goLobby() {
-  match = null; current = null; paused = false; acc = 0; from = null; input.release();
+  match = null; current = null; paused = false; document.body.classList.remove('paused', 'training'); acc = 0; from = null; input.release();
   document.body.classList.remove('play'); document.body.classList.add('lobby');
   $('result').hidden = true; $('held').hidden = true; $('guide').hidden = true; $('lobby').hidden = false; $('rank').hidden = true;
   notice(''); paintLobby();
@@ -184,7 +192,7 @@ const paintReplaySpeed = segment($('r-speed'), [0.1, 0.25, 0.5, 1, 2], () => rep
 
 // ---- 경기 ----
 function setPaused(v) {
-  paused = v; input.release();
+  paused = v; input.release(); document.body.classList.toggle('paused', v);
   text($('pause'), v ? '계속하기' : '일시 정지');
   $('held').hidden = !v;
   dirty = true;
@@ -216,7 +224,7 @@ function begin(m) {
   input.release();
   match = m;
   match.saved = false;
-  $('guide').hidden = !match.tutorial;
+  $('guide').hidden = !match.tutorial; document.body.classList.toggle('training', !!match.tutorial);
   if (match.tutorial) paintGuide();
   current = null; acc = 0; from = null;
   $('result').hidden = true;
@@ -232,6 +240,7 @@ function finish() {
   const rec = match.rec.finish(match.state);
   const id = `${Date.now().toString(36)}-${rec.seed.toString(36)}`;
   current = { ...rec, id, at: Date.now(), kept: false };
+  $('result').className = rec.levels[0] !== 'human' || rec.result.winner < 0 ? '' : rec.result.winner ? 'lose' : 'win';
   const testing = match.cfg.measure || match.cfg.duel; const vs = match.cfg.duel; const log = vs ? DUEL[vs].log : measure;
   const full = (foe) => ({ ...rec, bot: DUEL[foe].version, styles: match.styles });
   if (testing) { if (!log.add(vs ? full(vs) : rec, current.at)) notice('저장 공간이 부족해 이번 경기를 기록에 넣지 못했습니다. 기록을 저장한 뒤 지난 경기의 보관을 줄여 주세요.'); } else if (!library.add(rec, id, current.at)) notice('저장 공간이 부족해 이번 경기는 기록하지 못했습니다. 지금 바로는 다시 볼 수 있습니다.');
@@ -239,13 +248,13 @@ function finish() {
   if (match.cfg.rank) { finishRank(rec, id); return; }
   // 본게임에서 만난 레전드 봇과의 경기도 대결 기록에 넣는다
   if (!testing && match.cfg.foe === 'faker' && DUEL.faker && !DUEL.faker.log.add(full('faker'), current.at)) notice(DUEL.faker.log.done() ? '레전드 봇 대결 기록이 60판으로 가득 찼습니다. 시작 화면에서 기록을 저장한 뒤 지워 주세요.' : '저장 공간이 부족해 레전드 봇 대결 기록에 넣지 못했습니다.');
-  const before = growth.count() ? `${showScore(growth.score())} → ` : ''; // 측정과 대결도 실력에는 세고, 상대 순서는 본게임에서만 넘어간다
+  const before = growth.count() >= SCORE_FROM ? `${showScore(growth.score())} → ` : ''; // 측정과 대결도 실력에는 세고, 상대 순서는 본게임에서만 넘어간다
   growth.add(rec, match.cfg.foeScore ?? SCORES[levelOf(rec.chars[1])]);
   if (!testing) { growth.setBeaten(afterMatch(growth.beaten(), match.cfg.foe, rec.result.winner)); readyClone(rec.chars[0]); }
   const [a, b] = rec.result.wins;
   text($('result-title'), titleOf(rec));
   const n = measure?.count();
-  text($('result-sub'), `라운드 ${a} : ${b}${vs ? ` · ${FIGHTERS[vs].name} 상대 ${scoreText(vs)}` : testing ? ` · 측정 ${n} / ${TOTAL}${n <= WARM ? ' (손 풀기)' : ''}` : ` · 실력 점수 ${before}${showScore(growth.score())} · 다음 상대: ${foeTitle(upNext())}`}`);
+  text($('result-sub'), `라운드 ${a} : ${b}${vs ? ` · ${FIGHTERS[vs].name} 상대 ${scoreText(vs)}` : testing ? ` · 측정 ${n} / ${TOTAL}${n <= WARM ? ' (손 풀기)' : ''}` : `${growth.count() >= SCORE_FROM ? ` · 실력 점수 ${before}${showScore(growth.score())}` : ''} · 다음 상대: ${foeTitle(upNext())}`}`);
   text($('next'), !testing ? (rec.result.winner === 0 ? '다음 상대' : '다시 도전') : vs && !log.done() ? '한 판 더' : log.done() ? '기록 파일 저장' : '다음 측정 경기'); text($('change'), testing ? '그만하기' : '이름·캐릭터 바꾸기');
   text($('keep-this'), '보관'); $('keep-this').disabled = !library.all().some((r) => r.id === id);
   $('result').hidden = false;

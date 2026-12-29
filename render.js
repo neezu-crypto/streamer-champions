@@ -142,7 +142,7 @@ export function createRenderer(canvas) {
   const SLOTS = [['dash', 'Q', '돌진', 0], ['shot', 'W', '원거리', 1], ['counter', 'E', '반격', 2], ['ult', 'R', '필살기', -1], ['evade', 'F', '회피', 3]];
 
   function hud(s, alts, me, spots, names, training) {
-    s.f.forEach((f, i) => {
+    if (s.phase !== 'over') s.f.forEach((f, i) => { // 끝난 뒤에는 결과 창이 나오므로 숨긴다
       if (me >= 0 && i !== me) return; // 직접 조작할 때는 내 정보 칸만 가운데에 둔다
       const X = me >= 0 ? 457 : i !== (s.flip || 0) ? 898 : 16; // 시작한 쪽에 맞춘다
       const under = spots.some(([x, y]) => y > 560 && x > X - 40 && x < X + 406);
@@ -201,9 +201,18 @@ export function createRenderer(canvas) {
 
   let cam = { cx: AW / 2, cy: VIEW_TOP + VIEW_H / 2, z: WIDE };
 
+  // 이긴 장면: 두 캐릭터가 겹치거나 화면 끝에 잘리지 않게 보이는 자리만 옮긴다. 경기 계산은 이미 끝났다
+  function spread(s, a) {
+    const w = s.result; const q = clamp01((s.pt + a) / 30); const e = q * q * (3 - 2 * q); const X = s.f.map((f) => f.x); const GAP = 200;
+    const win = Math.max(150, Math.min(AW - 150, X[w])); let lose = Math.max(150, Math.min(AW - 150, X[1 - w])); // 누운 몸이 화면 끝에서 잘리지 않게
+    if (Math.abs(lose - win) < GAP) { const d = X[1 - w] >= X[w] ? 1 : -1; lose = win + d * GAP; if (lose < 150 || lose > AW - 150) lose = win - d * GAP; }
+    return { ...s, f: s.f.map((f, i) => ({ ...f, x: lerp(f.x, i === w ? win : lose, e) })) };
+  }
+
   // from: 바로 앞 프레임의 두 캐릭터 위치. 없으면 지금 프레임을 그대로 그린다
   function draw(s, { a = 1, from = null, calm = false, detail = false, me = -1, clicks = [], names = s.f.map((f) => FIGHTERS[f.ch].name), lobby = false, training = null } = {}) {
     const alts = [false, s.f[0].ch === s.f[1].ch];
+    if (s.phase === 'over' && s.result >= 0) { s = spread(s, a - 1); from = null; }
     const near = (i) => from && Math.abs(from[i].x - s.f[i].x) + Math.abs(from[i].y - s.f[i].y) < 90;
     const xs = s.f.map((f, i) => (near(i) ? lerp(from[i].x, f.x, a) : f.x)); const ys = s.f.map((f, i) => (near(i) ? lerp(from[i].y, f.y, a) : f.y));
     const b = a - 1; cam = camera(s, xs, ys, b);

@@ -1,6 +1,6 @@
-// 무대: 화면을 가득 채우는 필드. 장애물이나 배경 건물 없이 바닥만 있다.
+// 무대: 화면을 가득 채우는 필드. 장애물 없이 바닥과, 발이 닿지 않는 위쪽의 관중석만 있다.
 import { AH, AW } from './sim.js';
-import { KY } from './fx.js';
+import { FONT, KY } from './fx.js';
 
 // 화면에 보이는 필드 높이는 폭의 9/16이다. 위쪽에는 키만큼 여유를 둬 머리가 잘리지 않게 한다
 export const VIEW_H = (AW * 9) / 16;
@@ -21,10 +21,38 @@ function paint(c) {
   for (let i = 0; i < 44; i++) { c.beginPath(); c.ellipse(noise(i + 11) * W - BLEED, y0 + noise(i + 40) * H, 34 + noise(i) * 62, 16 + noise(i + 3) * 24, 0, 0, 7); c.fill(); }
   c.fillStyle = 'rgba(18, 66, 52, .2)';
   for (let i = 0; i < 110; i++) { c.beginPath(); c.ellipse(noise(i + 211) * W - BLEED, y0 + noise(i + 340) * H, 3 + noise(i + 5) * 5, 2 + noise(i + 6) * 3, 0, 0, 7); c.fill(); }
+  stands(c);
   c.save(); c.translate(AW / 2, mid); c.scale(1, KY);
   c.strokeStyle = 'rgba(255, 250, 228, .42)'; c.lineWidth = 8; c.beginPath(); c.arc(0, 0, 150, 0, 7); c.stroke();
   c.setLineDash([30, 20]); c.lineWidth = 4; c.beginPath(); c.arc(0, 0, 174, 0, 7); c.stroke(); c.setLineDash([]);
   c.fillStyle = 'rgba(255, 250, 228, .42)'; c.beginPath(); c.moveTo(-34, -50); c.lineTo(60, 0); c.lineTo(-34, 50); c.closePath(); c.fill(); c.restore();
+}
+
+// 관중석: 발이 닿지 않는 위쪽 띠에만 그린다. 캐릭터의 머리와 체력 막대가 겹치므로 어둡고 흐리게 둔다
+function stands(c) {
+  const top = VIEW_TOP - BLEED; const wall = -26; const x0 = -BLEED;
+  const g = c.createLinearGradient(0, VIEW_TOP, 0, wall); g.addColorStop(0, '#16363a'); g.addColorStop(1, '#235650');
+  c.fillStyle = '#16363a'; c.fillRect(x0, top, W, wall - top); c.fillStyle = g; c.fillRect(x0, VIEW_TOP, W, wall - VIEW_TOP);
+  const body = ['#2c6a62', '#326f74', '#3a6a6b', '#2b5f6c', '#3f7469']; const glow = ['#ffd23f', '#ff8fc4', '#7df0ff'];
+  c.save(); c.beginPath(); c.rect(x0, top, W, wall - top); c.clip();
+  for (let r = 0; r < 4; r++) {
+    const y = wall - 118 + r * 34;
+    for (let i = 0; i * 46 < W; i++) {
+      const n = noise(i * 7 + r * 131); if (n < 0.07) continue;
+      const x = x0 + i * 46 + (r & 1 ? 23 : 0) + (n - 0.5) * 9; const u = y + noise(i + r * 57 + 900) * 7;
+      c.globalAlpha = 0.5 + r * 0.13; c.fillStyle = body[Math.floor(n * 97) % body.length];
+      c.beginPath(); c.arc(x, u, 11, 0, 7); c.fill(); c.beginPath(); c.roundRect(x - 17, u + 10, 34, 40, 13); c.fill();
+      if (noise(i * 3 + r * 17 + 500) > 0.86) { c.globalAlpha = 0.5; c.strokeStyle = glow[i % 3]; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + 17, u + 10); c.lineTo(x + 23, u - 9); c.stroke(); } // 응원봉
+    }
+  }
+  c.restore();
+  // 조명
+  for (const x of [150, AW - 150]) { const l = c.createRadialGradient(x, VIEW_TOP, 10, x, VIEW_TOP, 330); l.addColorStop(0, 'rgba(255, 246, 205, .3)'); l.addColorStop(1, 'rgba(255, 246, 205, 0)'); c.fillStyle = l; c.fillRect(x - 330, VIEW_TOP, 660, 330); }
+  // 관중석 앞 벽과 그 그림자
+  c.fillStyle = '#1b3f40'; c.fillRect(x0, wall, W, 24); c.fillStyle = 'rgba(255, 210, 63, .55)'; c.fillRect(x0, wall, W, 3);
+  c.fillStyle = 'rgba(12, 44, 38, .26)'; c.fillRect(x0, wall + 24, W, 10);
+  c.fillStyle = 'rgba(255, 246, 232, .34)'; c.font = `800 14px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let x = x0 + 120; x < AW + BLEED; x += 240) c.fillText('스트리머 챔피언스', x, wall + 14);
 }
 
 export function createStage(quality = 1) {

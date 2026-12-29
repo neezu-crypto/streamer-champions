@@ -9,6 +9,7 @@
 .devbar a:hover, .devbar a:focus-visible { color: var(--sun); border-color: var(--sun); }
 body.play .devbar { display: none; }
 body:not(.play):has(.devbar) { --bar: 36px; }
+body.lobby:has(.devbar) { --bar: 64px; }
 body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text); font: 600 15px/1.4 "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
 main { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 0 12px; }
 main > :not(#stage) { margin-inline: 12px; }
@@ -30,16 +31,27 @@ body #stage.wide { position: fixed; inset: 0; width: 100% !important; height: 10
 #stage:fullscreen #view, #stage.wide #view { width: 100%; height: 100%; aspect-ratio: auto; }
 #held { position: absolute; inset: 40% 0 auto; margin: 0; text-align: center; font-size: clamp(22px, 5vw, 54px); font-weight: 900; text-shadow: 0 0 12px var(--ink), 0 3px 0 var(--ink); pointer-events: none; }
 #lobby, #rank { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 320px; padding: 14px 20px 18px; display: flex; flex-direction: column; background: var(--ink); border: 3px solid var(--sun); border-radius: 14px; }
-#lobby h1, #rank h2 { margin: 0 0 8px; font-size: 24px; font-weight: 900; text-align: center; }
-#lobby label, #lobby span { margin: 8px 0 4px; color: var(--sun); font-size: 14px; }
-#lobby p { margin: 4px 0 0; color: var(--soft); font-size: 13px; }
+#rank h2 { margin: 0 0 8px; font-size: 24px; font-weight: 900; text-align: center; }
+/* 로고: 굵은 외곽선을 두른 두 줄 글자 */
+.logo { margin: -44px 0 14px; font-size: 50px; line-height: 1; font-weight: 900; text-align: center; letter-spacing: -.04em; color: var(--sun); transform: rotate(-3deg) skewX(-8deg); -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; filter: drop-shadow(0 4px 0 #ff2bd6); pointer-events: none; }
+.logo small { display: block; margin-bottom: -2px; font-size: 26px; color: var(--text); }
+#lobby .line { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+#lobby .line > :first-child { flex: 0 0 62px; color: var(--sun); font-size: 14px; }
+#lobby .line > :last-child { flex: 1; min-width: 0; }
+#lobby p { margin: 10px 0 0; color: var(--soft); font-size: 13px; text-align: center; }
+#pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#pick button { padding: 0 0 5px; overflow: hidden; font-weight: 800; }
+#pick canvas { display: block; width: 100%; margin-bottom: 4px; }
+#pick button[aria-pressed="true"] { color: var(--ink); background: var(--sun); border-color: var(--sun); }
 #lobby .seg button { flex: 1; }
 #name { width: 100%; min-height: 44px; padding: 5px 12px; font: inherit; font-size: 18px; color: var(--text); background: var(--panel); border: 2px solid var(--line); border-radius: 9px; }
 .tools { display: flex; gap: 6px; margin-top: 10px; }
 .tools button { min-height: 34px; padding: 3px 9px; font-size: 13px; }
 .tools button:first-child { flex: 1; }
 .tools a { display: inline-flex; align-items: center; min-height: 34px; padding: 3px 9px; font-size: 13px; color: var(--text); background: var(--panel); border: 2px solid var(--line); border-radius: 9px; text-decoration: none; }
-body.measuring #again { display: none; }
+body.measuring #again, body.play:not(.paused) #again { display: none; }
+/* 스킬 키는 화면 안에 나오므로 조작 설명은 시작 화면, 연습, 일시 정지에서만 보인다 */
+body.play:not(.paused):not(.training) #how { display: none; }
 #rank-more { display: flex; justify-content: center; gap: 14px; margin-top: 10px; }
 #rank-more button { min-height: 0; padding: 2px; border: 0; background: none; color: var(--soft); font-size: 13px; text-decoration: underline; }
 #rank-need .main, #rank-agree .main { width: 100%; margin-top: 14px; min-height: 48px; font-size: 18px; }
@@ -51,7 +63,9 @@ body.measuring #again { display: none; }
 #login { flex: none; min-height: 34px; padding: 3px 11px; font-size: 13px; }
 footer, footer a { color: var(--soft); font-size: 13px; }
 body:not(.lobby) footer { display: none; }
-#rank-open { margin-top: 8px; min-height: 42px; }
+#rank-open { margin-top: 8px; padding-block: 7px; border-color: var(--sun); line-height: 1.3; }
+#rank-open b { display: block; color: var(--sun); font-size: 16px; font-weight: 800; }
+#rank-open small { font-size: 13px; }
 #rank { text-align: center; }
 #rank p { margin: 4px 0 0; color: var(--soft); font-size: 14px; word-break: keep-all; }
 #rank #rank-stage { color: var(--sun); }
@@ -66,7 +80,7 @@ body:not(.lobby) footer { display: none; }
 #board-items { margin: 0; padding: 0; list-style: none; }
 #board-items li { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 #board-items li.me { background: var(--sun); color: var(--ink); border-radius: 8px; font-weight: 800; }
-#start { margin-top: 16px; min-height: 48px; font-size: 18px; }
+#start { margin-top: 10px; min-height: 48px; font-size: 18px; }
 #guide { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: min(480px, 62%); min-height: 118px; padding: 9px 16px 11px; text-align: center; background: rgba(27, 21, 36, .9); border: 3px solid var(--line); border-radius: 14px; pointer-events: none; }
 #guide small { color: var(--soft); }
 #guide h2 { margin: 0; font-size: 22px; font-weight: 900; color: var(--sun); }
@@ -77,7 +91,10 @@ body:not(.lobby) footer { display: none; }
 body.replay #guide { display: none; }
 body.lobby .ingame { display: none; }
 #result { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); width: max-content; max-width: 94%; padding: 12px 18px 14px; text-align: center; background: var(--ink); border: 3px solid var(--sun); border-radius: 14px; }
-#result h2 { margin: 0; font-size: 22px; font-weight: 900; }
+#result h2 { margin: 0; font-size: clamp(30px, 4vw, 54px); line-height: 1.15; font-weight: 900; word-break: keep-all; }
+#result.win h2 { color: var(--sun); }
+#result.lose { border-color: var(--line); }
+#result.lose h2 { color: #a9b8e8; }
 #result p { margin: 2px 0 10px; color: var(--soft); font-variant-numeric: tabular-nums; }
 #result .row { justify-content: center; }
 section { max-width: 100%; }
@@ -136,8 +153,10 @@ dialog p { color: var(--soft); font-size: 14px; }
 body.replay #how { display: none; }
 @media (max-width: 900px), (max-height: 640px) {
   #lobby, #rank { position: static; transform: none; width: auto; max-width: 420px; margin: 8px auto 0; }
+  .logo { margin-top: 0; }
 }
 #stage:fullscreen #lobby, #stage.wide #lobby, #rank { position: absolute; transform: translate(-50%, -50%); width: 300px; max-width: 94%; max-height: 98%; margin: 0; overflow: auto; }
+#stage:fullscreen #lobby, #stage.wide #lobby { max-height: none; overflow: visible; } /* 로고가 칸 위로 튀어나온다 */
 .quiz main { max-width: 1100px; margin: auto; padding: 14px 0; word-break: keep-all; }
 .quiz h1, .quiz h2 { margin: 6px 0; font-weight: 900; text-align: center; }
 .quiz h2 { font-size: 20px; }

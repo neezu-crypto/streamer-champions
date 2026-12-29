@@ -33,20 +33,18 @@
       <button id="skip" type="button">연습 건너뛰기</button>
     </section>
     <form id="lobby" autocomplete="off">
-      <h1>스트리머 챔피언스</h1>
-      <label for="name">캐릭터 이름</label>
-      <input id="name" type="text" maxlength="8" enterkeyhint="go" spellcheck="false">
-      <p>8자까지. 비워 두면 원래 이름으로 시작합니다.</p>
-      <span id="pick-me">내 캐릭터</span>
-      <div id="pick" class="seg" role="group" aria-labelledby="pick-me"></div>
-      <span id="pick-side">시작 위치</span>
-      <div id="side" class="seg" role="group" aria-labelledby="pick-side">
-        <button type="button" value="left">왼쪽</button>
-        <button type="button" value="right">오른쪽</button>
+      <h1 class="logo"><small>스트리머</small> 챔피언스</h1>
+      <div id="pick" role="group" aria-label="내 캐릭터"></div>
+      <div class="line"><label for="name">이름</label><input id="name" type="text" maxlength="8" enterkeyhint="go" spellcheck="false"></div>
+      <div class="line"><span id="pick-side">시작 위치</span>
+        <div id="side" class="seg" role="group" aria-labelledby="pick-side">
+          <button type="button" value="left">왼쪽</button>
+          <button type="button" value="right">오른쪽</button>
+        </div>
       </div>
       <p id="foe-note">초보 봇부터 시작합니다. 이기면 더 강한 상대가 나옵니다.</p>
       <button id="start" type="submit" class="main">게임 시작</button>
-      <button id="rank-open" type="button">랭킹 모드</button>
+      <button id="rank-open" type="button"><b>랭킹 모드</b><small>스트리머 전용 · 나처럼 싸우는 내 봇 만들기</small></button>
       <details id="dev" hidden>
         <summary>개발용 도구 (공개 화면에는 없음)</summary>
         <div id="duel" class="tools" hidden>
