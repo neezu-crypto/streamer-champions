@@ -1,16 +1,24 @@
 :root { --ink: #1b1524; --bg: #2a2036; --panel: #3a2c46; --line: #5a4a68; --text: #fff6e8; --soft: #cdbfd2; --sun: #ffd23f; --mint: #7df0ff; --red: #ff6a5a; color-scheme: dark; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+/* 맨 위 시리즈 링크 줄. 경기 중에는 잘못 누르지 않게 숨기고 그만큼 경기장을 넓힌다 */
+.devbar { display: flex; align-items: center; gap: 14px; height: 36px; padding: 0 12px; background: var(--ink); border-bottom: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
+.devbar span { color: var(--sun); }
+#devbar-links { display: flex; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.devbar a { padding: 3px 10px; color: var(--soft); background: var(--panel); border: 1px solid var(--line); border-radius: 99px; text-decoration: none; }
+.devbar a:hover, .devbar a:focus-visible { color: var(--sun); border-color: var(--sun); }
+body.play .devbar { display: none; }
+body:not(.play):has(.devbar) { --bar: 36px; }
 body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text); font: 600 15px/1.4 "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
 main { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 0 12px; }
 main > :not(#stage) { margin-inline: 12px; }
-#pc-only { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 24px; text-align: center; word-break: keep-all; }
+#pc-only { min-height: calc(100dvh - var(--bar, 0px)); display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 24px; text-align: center; word-break: keep-all; }
 #pc-only h1 { margin: 0 0 6px; font-size: 28px; font-weight: 900; color: var(--sun); }
 #pc-only p { margin: 0; }
 #pc-only p:last-child { color: var(--soft); font-size: 14px; }
-#stage { position: relative; width: min(100%, calc((100dvh - 134px) * 16 / 9)); min-width: min(100%, 320px); }
-body.replay main #stage { width: min(100%, calc((100dvh - 190px) * 16 / 9)); }
-body.replay.detail main #stage { width: min(100%, calc((100dvh - 320px) * 16 / 9)); }
+#stage { position: relative; width: min(100%, calc((100dvh - 134px - var(--bar, 0px)) * 16 / 9)); min-width: min(100%, 320px); }
+body.replay main #stage { width: min(100%, calc((100dvh - 190px - var(--bar, 0px)) * 16 / 9)); }
+body.replay.detail main #stage { width: min(100%, calc((100dvh - 320px - var(--bar, 0px)) * 16 / 9)); }
 #view { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--ink); touch-action: none; user-select: none; -webkit-user-select: none; }
 /* 경기 중 조준 커서. 운영체제가 그리는 커서라 손보다 늦지 않는다. 가운데 점이 실제로 가리키는 자리다 */
 body.play:not(.replay) #view { cursor: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2256%22 height=%2256%22 viewBox=%220 0 56 56%22%3E%3Cg fill=%22none%22 stroke=%22%231b1330%22 stroke-width=%2211%22 stroke-linecap=%22round%22%3E%3Ccircle cx=%2228%22 cy=%2228%22 r=%2215%22/%3E%3Cpath d=%22M28 6v9M28 41v9M6 28h9M41 28h9%22/%3E%3C/g%3E%3Cg fill=%22none%22 stroke=%22%23fff%22 stroke-width=%227.5%22 stroke-linecap=%22round%22%3E%3Ccircle cx=%2228%22 cy=%2228%22 r=%2215%22/%3E%3Cpath d=%22M28 6v9M28 41v9M6 28h9M41 28h9%22/%3E%3C/g%3E%3Cg fill=%22none%22 stroke=%22%23ff2bd6%22 stroke-width=%224%22 stroke-linecap=%22round%22%3E%3Ccircle cx=%2228%22 cy=%2228%22 r=%2215%22/%3E%3Cpath d=%22M28 6v9M28 41v9M6 28h9M41 28h9%22/%3E%3C/g%3E%3Ccircle cx=%2228%22 cy=%2228%22 r=%225%22 fill=%22%231b1330%22/%3E%3Ccircle cx=%2228%22 cy=%2228%22 r=%223.4%22 fill=%22%23fff%22/%3E%3C/svg%3E") 28 28, crosshair; }
@@ -123,7 +131,7 @@ dialog p { color: var(--soft); font-size: 14px; }
   #detail-box { grid-template-columns: 1fr; }
 }
 @media (min-width: 1240px) {
-  #stage { width: min(100%, calc((100dvh - 88px) * 16 / 9)); }
+  #stage { width: min(100%, calc((100dvh - 88px - var(--bar, 0px)) * 16 / 9)); }
 }
 body.replay #how { display: none; }
 @media (max-width: 900px), (max-height: 640px) {
