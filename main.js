@@ -75,12 +75,13 @@ const readyClone = (ch) => { if (upNext() === CLONE) getClone(ch).catch(() => {}
 
 // 새 경기. 상대는 정해진 순서와 실력 점수로 정한다(foe.js)
 let waiting = false;
+let turn = 0; // 화면을 옮기거나 경기를 시작하면 오른다. 봇을 만드는 동안 달라졌으면 그 경기는 시작하지 않는다
 async function play(char, name, right) {
   if (waiting) return;
   const foe = upNext(); const score = growth.score();
   if (foe !== CLONE) { const n = FIGHTERS[foe].name; start({ chars: [char, foe], levels: ['human', levelOf(foe)], flip: right, names: [name, name === n ? `상대 ${n}` : n], foe, foeScore: SCORES[levelOf(foe)] }); return; }
-  waiting = true; notice('나의 클론을 만들고 있습니다…'); for (const id of ['start', 'next']) $(id).disabled = true;
-  try { const cfg = await getClone(char); start({ chars: [char, char], levels: ['human', cfg], flip: right, names: [name, `${name} 클론`], foe, foeScore: score }); } catch { notice('클론을 만들지 못했습니다. 새로고침한 뒤 다시 시작해 주세요.'); }
+  waiting = true; const mark = ++turn; notice('나의 클론을 만들고 있습니다…'); for (const id of ['start', 'next']) $(id).disabled = true;
+  try { const cfg = await getClone(char); if (turn === mark) start({ chars: [char, char], levels: ['human', cfg], flip: right, names: [name, `${name} 클론`], foe, foeScore: score }); } catch { if (turn === mark) { if (match?.tutorial) goLobby(); notice('클론을 만들지 못했습니다. 새로고침한 뒤 다시 시작해 주세요.'); } }
   waiting = false; for (const id of ['start', 'next']) $(id).disabled = false;
 }
 
@@ -117,12 +118,12 @@ function getPersona(ch) {
 }
 async function playPersona(watch, char, name, right) {
   if (waiting) return;
-  waiting = true; notice('최근 경기에서 버릇을 재고 있습니다…'); for (const id of ['p-start', 'p-watch', 'start', 'next']) $(id).disabled = true;
+  waiting = true; const mark = ++turn; notice('최근 경기에서 버릇을 재고 있습니다…'); for (const id of ['p-start', 'p-watch', 'start', 'next']) $(id).disabled = true;
   try {
-    const { cfg, say } = await getPersona(char); const bot = name === FIGHTERS[char].name ? '내 버릇 봇' : `${name} 봇`;
+    const { cfg, say } = await getPersona(char); if (turn !== mark) throw new Error('그만둠'); const bot = name === FIGHTERS[char].name ? '내 버릇 봇' : `${name} 봇`;
     start({ chars: [char, watch ? 'dev' : char], levels: [watch ? cfg : 'human', watch ? 'dev' : cfg], flip: right, names: watch ? [bot, FIGHTERS.dev.name] : [name, bot], persona: { watch, name } });
     notice(say.length ? `${bot}: ${say.join(', ')}.` : '');
-  } catch { notice('버릇 봇을 만들지 못했습니다. 새로고침한 뒤 다시 해 주세요.'); }
+  } catch { if (turn === mark) notice('버릇 봇을 만들지 못했습니다. 새로고침한 뒤 다시 해 주세요.'); }
   waiting = false; for (const id of ['p-start', 'p-watch', 'start', 'next']) $(id).disabled = false;
 }
 function saveLog(log, title) {
@@ -171,6 +172,7 @@ $('name').value = cleanName(store.getItem(NAME_KEY) || '');
 $('name').addEventListener('input', () => { dirty = true; });
 
 function goLobby() {
+  turn++;
   match = null; current = null; paused = false; document.body.classList.remove('paused', 'training'); acc = 0; from = null; input.release();
   document.body.classList.remove('play'); document.body.classList.add('lobby');
   $('result').hidden = true; $('held').hidden = true; $('guide').hidden = true; $('lobby').hidden = false; $('rank').hidden = true;
@@ -210,6 +212,7 @@ function startTutorial() {
 }
 let afterTutorial = null; // 연습이 끝나면 할 일. 없으면 일반 모드
 function endTutorial() {
+  if (match.ended) return; match.ended = true; // 다음 경기를 기다리는 동안 연습은 멈춰 있고, 다시 불려도 한 번만 넘어간다
   learned = true;
   try { store.setItem(TUTORIAL_KEY, '1'); } catch { /* 저장이 안 되면 다음에 한 번 더 나온다 */ }
   const go = afterTutorial; afterTutorial = null; if (go) go(); else play(mine, myName(), flip);
@@ -222,6 +225,8 @@ function paintGuide() {
 }
 
 function begin(m) {
+  if (replay) { replay.back = null; closeReplay(); } for (const d of document.querySelectorAll('dialog[open]')) d.close(); // 상대를 기다리는 동안 연 창이 경기를 가리지 않게 한다
+  turn++;
   input.release();
   match = m;
   match.saved = false;
@@ -302,6 +307,7 @@ async function loadRank(say = '') {
   } catch (e) { if (!onRank()) return; paintRank('need'); notice(e?.details?.need === 'verify' || e?.code === 'functions/unauthenticated' ? '' : excuse(e)); }
 }
 function showRank(say = '') {
+  turn++;
   if (match) goLobby(); $('lobby').hidden = true; $('rank').hidden = false; notice(say);
   if (home || account.on()) loadRank(say); else { paintRank('need'); account.open(); } // 인증을 마치면 이어서 연다
 }
@@ -312,7 +318,7 @@ async function playRank() {
   try {
     const before = ranked; const g = await link.begin(mine, flip); const { foe } = g; const name = before.name; const foeName = foe.name === name ? `상대 ${foe.name}` : foe.name;
     start({ ...(g.seed === undefined ? {} : { seed: g.seed }), chars: [mine, foe.ch], levels: ['human', foe.level], flip, names: [name, foeName], rank: true });
-  } catch (e) { if (match) showRank(); notice(excuse(e)); }
+  } catch (e) { if (match) showRank(excuse(e)); else notice(excuse(e)); }
   rankBusy = false; $('rank-start').disabled = false; $('next').disabled = false;
 }
 async function finishRank(rec, id) {
@@ -392,6 +398,7 @@ const slowmo = (s) => (s.phase === 'ko' && s.pt < 58 ? 0.32 : 1);
 function openRecord(rec, back = null) { // back: 닫은 뒤 돌아갈 화면
   const player = openReplay(rec);
   if (!player) { notice('이전 버전 경기라서 다시 볼 수 없습니다.'); return; }
+  turn++;
   leaveFull(); // 재생 조작 버튼이 보이게 한다
   replay = { rec, player, playing: true, speed: 1, back };
   acc = 0; from = null; dirty = true;
@@ -564,7 +571,7 @@ function advance(dt) {
     while (acc >= 1) { acc -= 1; lobby.frame++; for (const f of lobby.f) f.t++; }
     dirty = true; return;
   }
-  const running = replay ? replay.playing : !paused;
+  const running = replay ? replay.playing : !paused && !match.ended;
   if (!running) return;
   const s = () => (replay ? replay.player.state : match.state);
   acc += dt * FPS * (replay ? replay.speed : 1) * slowmo(s());
