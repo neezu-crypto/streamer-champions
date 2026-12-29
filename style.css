@@ -78,8 +78,15 @@ body:not(.lobby) footer { display: none; }
 #rank .tools button { flex: 1; }
 #login-state { text-align: left; }
 #board-items { margin: 0; padding: 0; list-style: none; }
-#board-items li { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-#board-items li.me { background: var(--sun); color: var(--ink); border-radius: 8px; font-weight: 800; }
+#board-items .row { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; width: 100%; padding: 7px 10px; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: inherit; font-variant-numeric: tabular-nums; }
+#board-items button.row:hover, #board-items button.row:focus-visible { background: var(--line); }
+#board-items .row.me { background: var(--sun); color: var(--ink); border-radius: 8px; font-weight: 800; }
+#board-items .game { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+#board-items .info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#board-items .info b { margin-right: 8px; } #board-items .info .won { color: var(--sun); }
+#board-items .info small { display: block; color: var(--soft); }
+#board-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#board-open { margin-top: 6px; min-height: 34px; font-size: 13px; }
 #start { margin-top: 10px; min-height: 48px; font-size: 18px; }
 #guide { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: min(480px, 62%); min-height: 118px; padding: 9px 16px 11px; text-align: center; background: rgba(27, 21, 36, .9); border: 3px solid var(--line); border-radius: 14px; pointer-events: none; }
 #guide small { color: var(--soft); }
@@ -135,6 +142,7 @@ dialog { width: min(680px, calc(100% - 24px)); max-height: 84dvh; padding: 16px 
 dialog::backdrop { background: rgba(16, 10, 24, .7); }
 dialog header { display: flex; justify-content: space-between; align-items: center; }
 dialog h2 { margin: 0; font-size: 20px; }
+#board-back { margin-right: 8px; }
 dialog p { color: var(--soft); font-size: 14px; }
 #list-items { list-style: none; margin: 0; padding: 0; }
 #list-items li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }

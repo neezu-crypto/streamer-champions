@@ -14,6 +14,7 @@ import { FORMAT, createLibrary, openReplay } from './replay.js';
 import { createRenderer } from './render.js';
 import { createInput } from './input.js';
 import { createAccount } from './login.js';
+import { createPublic } from './public-files.js';
 import { createTutorial } from './tutorial.js';
 import { playEvents, setSound, unlock } from './sound.js';
 
@@ -296,7 +297,7 @@ async function loadRank(say = '') {
   paintRank('wait');
   try {
     const r = await (await openLink()).load(); if (!onRank()) return;
-    if (r.agree) { text($('rank-name'), r.name); paintRank('agree'); return; }
+    if (r.agree) { text($('rank-name'), r.name); $('rank-again').hidden = !r.again; paintRank('agree'); if (r.again) { $('rank-more').hidden = false; text($('rank-clear'), '랭킹 그만두기'); } return; }
     ranked = r.view; paintRank('ready'); notice(r.left === null ? say : `끝내지 않은 랭킹전이 있어 진 것으로 셌습니다${r.left ? `(레이팅 ${signed(r.left)})` : ''}.`); $('rank-start').focus({ preventScroll: true });
   } catch (e) { if (!onRank()) return; paintRank('need'); notice(e?.details?.need === 'verify' || e?.code === 'functions/unauthenticated' ? '' : excuse(e)); }
 }
@@ -339,18 +340,44 @@ async function leave() {
   try { const r = await link.quit(); if (r.diff) say = `경기에서 나가 레이팅이 ${-r.diff}점 내려갔습니다.`; } catch { /* 서버에 닿지 않으면 다음에 들어올 때 진 것으로 센다 */ }
   $('home').disabled = false; if (match === was) showRank(say);
 }
+// 순위표와 최근 경기는 누구나 본다. 로그인 없이 공개 파일만 읽는다
+let files = null; let rows = [];
+const openFiles = async () => (files ||= createPublic(...(home && query.has('rank') ? [(await import('./test/fake-rank.js')).file] : [])));
+const cell = (tag, v, cls = '') => { const e = document.createElement(tag); e.textContent = v; if (cls) e.className = cls; return e; };
+function paintBoard() {
+  const need = onRank() && ranked ? Math.max(0, FULL - ranked.done) : 0;
+  text($('board-title'), '순위표'); $('board-back').hidden = true;
+  text($('board-note'), rows.length ? `${need ? `나는 ${need}경기를 더 마치면 들어갑니다. ` : ''}이름을 누르면 최근 5경기를 볼 수 있습니다.` : `아직 순위에 오른 스트리머가 없습니다. 랭킹전 ${FULL}경기를 마치면 들어갑니다.`);
+  $('board-items').replaceChildren(...rows.map((x) => {
+    const me = x.me || (!!ranked && x.id === ranked.id); const li = document.createElement('li'); const b = cell(x.id ? 'button' : 'div', '', `row${me ? ' me' : ''}`);
+    b.append(cell('span', `${x.place}위`), cell('span', me ? `${x.name} (나)` : x.name), cell('span', x.rating));
+    if (x.id) { b.type = 'button'; b.addEventListener('click', () => openRecent(x)); } li.append(b); return li;
+  }));
+}
 async function openBoard() {
-  try {
-    const b = await link.board(); if (!onRank()) return;
-    text($('board-note'), b.rows.length ? (b.need ? `나는 ${b.need}경기를 더 마치면 들어갑니다.` : '레이팅이 높은 순서입니다.') : `아직 순위에 오른 스트리머가 없습니다. ${FULL}경기를 마치면 들어갑니다.`);
-    $('board-items').replaceChildren(...b.rows.map((x) => {
-      const li = document.createElement('li'); li.className = x.me ? 'me' : ''; for (const v of [`${x.place}위`, x.me ? `${x.name} (나)` : x.name, x.rating]) { const s = document.createElement('span'); s.textContent = v; li.append(s); } return li;
-    })); $('board').showModal();
-  } catch (e) { notice(excuse(e)); }
+  const button = document.activeElement; if (button?.tagName === 'BUTTON') button.disabled = true;
+  try { rows = link && !link.online ? (await link.board()).rows : await (await openFiles()).board(); if (!match && !replay && !$('board').open) { paintBoard(); $('board').showModal(); } } catch { notice('순위표를 불러오지 못했습니다. 잠시 후 다시 해 주세요.'); }
+  if (button) button.disabled = false;
+}
+async function openRecent(who) {
+  let list; try { list = await (await openFiles()).recent(who.id); } catch { text($('board-note'), '경기를 불러오지 못했습니다. 잠시 후 다시 해 주세요.'); return; }
+  if (!$('board').open) return;
+  text($('board-title'), `${who.name}의 최근 경기`); $('board-back').hidden = false;
+  text($('board-note'), list.length ? '끝까지 치른 랭킹전 가운데 최근 5경기입니다.' : '아직 볼 수 있는 경기가 없습니다.');
+  $('board-items').replaceChildren(...list.map(({ at, foe, rec }) => {
+    // 순위표에 없는 상대(임시이거나 그만둔 사람)는 이름을 밝히지 않는다
+    const him = foe ? rows.find((x) => x.id === foe) : null; const named = { ...rec, id: '', at, names: [who.name, foe ? (him ? `${him.name} 봇` : '스트리머 봇') : FIGHTERS[rec.chars[1]]?.name || '?'] };
+    const [a, b] = rec.result.wins; const won = rec.result.winner; const li = cell('li', '', 'game'); const info = cell('div', `${a} : ${b} `, 'info');
+    info.prepend(cell('b', won === 0 ? '승' : won === 1 ? '패' : '무', won === 0 ? 'won' : '')); info.append(`· 상대 ${named.names[1]}`);
+    info.append(cell('small', `${new Date(at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${Math.round(rec.frames / FPS)}초`));
+    const ok = rec.v === FORMAT && rec.rules === RULES; const see = cell('button', ok ? '다시 보기' : '이전 버전 경기'); see.type = 'button'; see.disabled = !ok;
+    see.addEventListener('click', () => { const ranking = !$('rank').hidden; $('board').close(); openRecord(named, () => { if (ranking) { $('lobby').hidden = true; $('rank').hidden = false; } $('board').showModal(); }); });
+    li.append(info, see); return li;
+  }));
 }
 $('rank-open').addEventListener('click', () => { $('name').value = cleanName($('name').value); try { store.setItem(NAME_KEY, $('name').value); } catch { /* 저장이 안 되면 다음에 다시 적으면 된다 */ } showRank(); });
 $('rank-start').addEventListener('click', playRank); $('rank-back').addEventListener('click', () => goLobby());
-$('rank-table').addEventListener('click', openBoard); $('close-board').addEventListener('click', () => $('board').close());
+for (const id of ['rank-table', 'board-open']) $(id).addEventListener('click', openBoard); $('board-back').addEventListener('click', paintBoard); $('close-board').addEventListener('click', () => $('board').close());
 $('rank-join').addEventListener('click', async () => { $('rank-join').disabled = true; try { ranked = (await link.join()).view; if (onRank()) { paintRank('ready'); notice(''); } } catch (e) { notice(excuse(e)); } $('rank-join').disabled = false; });
 $('rank-clear').addEventListener('click', async () => {
   if (!confirm(link.online ? '랭킹을 그만둘까요? 레이팅, 경기 기록, 내 봇이 서버에서 모두 지워지며 되돌릴 수 없습니다. 다시 참가하는 것은 내일부터 할 수 있습니다.' : '시험판 랭킹 기록을 지울까요?')) return;
@@ -362,14 +389,14 @@ const keepSpot = (s) => s.f.map((f) => ({ x: f.x, y: f.y }));
 const slowmo = (s) => (s.phase === 'ko' && s.pt < 58 ? 0.32 : 1);
 
 // ---- 다시 보기 ----
-function openRecord(rec) {
+function openRecord(rec, back = null) { // back: 닫은 뒤 돌아갈 화면
   const player = openReplay(rec);
   if (!player) { notice('이전 버전 경기라서 다시 볼 수 없습니다.'); return; }
   leaveFull(); // 재생 조작 버튼이 보이게 한다
-  replay = { rec, player, playing: true, speed: 1 };
+  replay = { rec, player, playing: true, speed: 1, back };
   acc = 0; from = null; dirty = true;
   document.body.classList.add('replay');
-  $('live-panel').hidden = true; $('result').hidden = true; $('held').hidden = true; $('lobby').hidden = true; $('replay-panel').hidden = false;
+  $('live-panel').hidden = true; $('result').hidden = true; $('held').hidden = true; $('lobby').hidden = true; $('rank').hidden = true; $('replay-panel').hidden = false;
   notice(player.same ? '' : '이 경기는 원래 결과와 다르게 재생됩니다.');
   $('bar').max = player.total;
   const marks = $('marks'); marks.replaceChildren();
@@ -390,13 +417,14 @@ function openRecord(rec) {
 }
 
 function closeReplay() {
-  replay = null;
+  const { back } = replay; replay = null;
   document.body.classList.remove('replay');
   $('live-panel').hidden = false; $('replay-panel').hidden = true;
   acc = 0; from = null; notice('');
   if (!match) goLobby();
   else if (match.saved) $('result').hidden = false;
   else $('held').hidden = !paused;
+  back?.();
   dirty = true;
 }
 

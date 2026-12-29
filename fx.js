@@ -10,13 +10,13 @@ export const FONT = '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-s
 const out = (k) => 1 - (1 - clamp01(k)) ** 3;
 const rand = (r, i) => { let v = Math.imul(r ^ Math.imul(i + 1, 0x9e3779b1), 0x85ebca6b); v = Math.imul(v ^ (v >>> 13), 0xc2b2ae35); return ((v ^ (v >>> 16)) >>> 0) / 4294967296; };
 
-export function label(c, text, x, y, size, fill, { ink = INK, w = 0.2, align = 'center', skew = -0.12, scale = 1, rot = 0, alpha = 1 } = {}) {
+export function label(c, text, x, y, size, fill, { ink = INK, w = 0.2, align = 'center', skew = -0.12, scale = 1, rot = 0, alpha = 1, max } = {}) { // max: 이보다 길면 좁혀 쓴다
   c.save();
   c.globalAlpha *= alpha;
   c.translate(x, y); c.rotate(rot); c.transform(scale, 0, skew * scale, scale, 0, 0);
   c.font = `900 ${size}px ${FONT}`; c.textAlign = align; c.textBaseline = 'middle'; c.lineJoin = 'round';
-  if (w) { c.strokeStyle = ink; c.lineWidth = size * w; c.strokeText(text, 0, 0); }
-  c.fillStyle = fill; c.fillText(text, 0, 0);
+  if (w) { c.strokeStyle = ink; c.lineWidth = size * w; c.strokeText(text, 0, 0, ...(max ? [max] : [])); }
+  c.fillStyle = fill; c.fillText(text, 0, 0, ...(max ? [max] : []));
   c.restore();
 }
 

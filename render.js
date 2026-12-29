@@ -149,7 +149,7 @@ export function createRenderer(canvas) {
       const pal = paletteOf(f.ch, alts[i]); const Y = 616;
       c.save(); c.globalAlpha = under ? 0.38 : 1;
       c.beginPath(); c.roundRect(X, Y, 366, 92, 16); c.fillStyle = 'rgba(27, 21, 36, .88)'; c.fill(); c.lineWidth = 3; c.strokeStyle = me === i ? '#ffd23f' : pal.main; c.stroke();
-      label(c, `${names[i]}${me === i ? ' (나)' : ''}`, X + 16, Y + 15, 17, '#fff', { align: 'left', w: 0, skew: 0 });
+      label(c, `${names[i]}${me === i ? ' (나)' : ''}`, X + 16, Y + 15, 17, '#fff', { align: 'left', w: 0, skew: 0, max: 240 });
       label(c, `체력 ${f.hp}`, X + 350, Y + 15, 16, '#fff', { align: 'right', w: 0, skew: 0 });
       SLOTS.forEach(([id, key, name, n], q) => {
         const cx = X + 41 + q * 71; const cy = Y + 50; const ult = id === 'ult';
