@@ -310,7 +310,7 @@ async function playRank() {
   rankBusy = true; $('rank-start').disabled = true; $('next').disabled = true; notice('상대를 찾고 있습니다…');
   try {
     const before = ranked; const g = await link.begin(mine, flip); const { foe } = g; const name = before.name; const foeName = foe.name === name ? `상대 ${foe.name}` : foe.name;
-    start({ ...(g.seed === undefined ? {} : { seed: g.seed }), chars: [mine, foe.ch], levels: ['human', foe.level], flip, names: [name, foeName], rank: { labels: [before.rating === null ? name : `${name} ${before.rating}`, `${foeName} ${foe.rating}`] } });
+    start({ ...(g.seed === undefined ? {} : { seed: g.seed }), chars: [mine, foe.ch], levels: ['human', foe.level], flip, names: [name, foeName], rank: true });
   } catch (e) { if (match) showRank(); notice(excuse(e)); }
   rankBusy = false; $('rank-start').disabled = false; $('next').disabled = false;
 }
@@ -567,7 +567,7 @@ function loop(now) {
   dirty = false;
   if (!replay && !match) { renderer.draw(lobby, { a: 1, calm: calm.matches, me: 0, names: [myName(), ''], lobby: true }); return; }
   const run = replay ? replay.playing : !paused;
-  renderer.draw(replay ? replay.player.state : match.state, { a: run ? acc : 1, from: run ? from : null, calm: calm.matches, detail: !!replay && $('detail').checked, me: replay || match.cfg?.persona?.watch ? -1 : 0, names: replay ? [0, 1].map((i) => nameOf(replay.rec, i)) : match.state.phase !== 'win' && match.cfg.rank?.labels || match.cfg.names, clicks: replay ? [] : input.clicks(dt), training: !replay && match.tutorial ? { goal: match.goal, cue: match.cue } : null });
+  renderer.draw(replay ? replay.player.state : match.state, { a: run ? acc : 1, from: run ? from : null, calm: calm.matches, detail: !!replay && $('detail').checked, me: replay || match.cfg?.persona?.watch ? -1 : 0, names: replay ? [0, 1].map((i) => nameOf(replay.rec, i)) : match.cfg.names, clicks: replay ? [] : input.clicks(dt), training: !replay && match.tutorial ? { goal: match.goal, cue: match.cue } : null });
 }
 document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden && playing()) setPaused(true); });
 // 전체 화면으로 바뀌는 순간의 blur는 무시한다
