@@ -297,7 +297,7 @@ async function loadRank(say = '') {
   paintRank('wait');
   try {
     const r = await (await openLink()).load(); if (!onRank()) return;
-    if (r.agree) { text($('rank-name'), r.name); $('rank-again').hidden = !r.again; paintRank('agree'); if (r.again) { $('rank-more').hidden = false; text($('rank-clear'), '랭킹 그만두기'); } return; }
+    if (r.agree) { text($('rank-name'), r.name); paintRank('agree'); return; }
     ranked = r.view; paintRank('ready'); notice(r.left === null ? say : `끝내지 않은 랭킹전이 있어 진 것으로 셌습니다${r.left ? `(레이팅 ${signed(r.left)})` : ''}.`); $('rank-start').focus({ preventScroll: true });
   } catch (e) { if (!onRank()) return; paintRank('need'); notice(e?.details?.need === 'verify' || e?.code === 'functions/unauthenticated' ? '' : excuse(e)); }
 }
