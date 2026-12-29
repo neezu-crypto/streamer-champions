@@ -20,7 +20,7 @@ export const apart = (a, b, keys = KEYS) => Math.sqrt(keys.reduce((n, k) => n + 
 // 공격 패턴이 닮은 정도(항목마다 0~1). 다음 행동은 겹치는 비율로, 나머지는 작은 쪽 ÷ 큰 쪽으로 잰다. 목표는 항목마다 0.8 이상
 export function alike(a, b) {
   const part = (k, soft) => (Math.min(a[k], b[k]) + soft) / (Math.max(a[k], b[k]) + soft);
-  return { ...Object.fromEntries(ACTS.map((k, i) => [`after${k}`, a.next[i].reduce((n, v, j) => n + Math.min(v, b.next[i][j]), 0)])), dash: part('dash', 1), shot: part('shot', 1), counter: part('counter', 1), raid: part('raid', 1), hop: part('hop', 1), dashAt: part('dashAt', 0), shotAt: part('shotAt', 0), chain: part('chain', 0) };
+  return { ...Object.fromEntries(ACTS.map((k, i) => [`after${k}`, a.next[i].reduce((n, v, j) => n + Math.min(v, b.next[i][j]), 0)])), dash: part('dash', 1), shot: part('shot', 1), counter: part('counter', 1), raid: part('raid', 1), hop: part('hop', 1), dashAt: part('dashAt', 0), shotAt: part('shotAt', 0), chain: part('chain', 0), dodge: part('dodge', 0) };
 }
 
 // 경기 하나를 저장할 만큼 줄인다. foe는 상대의 점수
@@ -42,7 +42,7 @@ export function buildPersona(games, ch, { seed = 1, rounds = 9, score = null } =
   const goal = goalOf(games); if (Number.isFinite(score)) goal.score = score; const want = goal.trait; const refs = nearest(goal.score).filter(([id]) => id !== 'faker').slice(0, 2);
   let id = seed; let power = clamp(goal.score / 901, ...POWER);
   const h = { dash: 1, shot: 1, raid: 1, hop: 1, counter: 1, gap: 0, aim: 1, ward: 0.05, chain: clamp(Math.sqrt(want.chain), 0.05, 0.97) };
-  const t = { taste: Object.fromEntries(NAMES.map((n) => [n, 1])), snap: 0.03, hand: want.hand, side: 1, evade: [want.evB, want.evL, want.evR], after: [want.inDash, want.inShot, want.inCounter], ultWait: want.ultWait, ultNear: 0.66, low: { dash: want.lowDash, gap: want.lowGap }, open: { dash: 1, shot: 1, evade: 1, gap: 0 }, tie: goal.score > 700 ? 0.5 : 0.8, reach: 310, stand: want.shotAt, next: Object.fromEntries(FOLLOWS.map(([k, i]) => [k, want.next[i].slice()])), pause: Object.fromEntries(FOLLOWS.map(([k, i]) => [k, want.pause[i]])) };
+  const t = { taste: Object.fromEntries(NAMES.map((n) => [n, 1])), snap: 0.03, hand: want.hand, side: 1, evade: [want.evB, want.evL, want.evR], after: [want.inDash, want.inShot, want.inCounter], ultWait: want.ultWait, ultNear: 0.66, low: { dash: want.lowDash, gap: want.lowGap }, open: { dash: 1, shot: 1, evade: 1, gap: 0 }, tie: goal.score > 700 ? 0.5 : 0.8, reach: 310, dodge: want.dodge, stand: want.shotAt, next: Object.fromEntries(FOLLOWS.map(([k, i]) => [k, want.next[i].slice()])), pause: Object.fromEntries(FOLLOWS.map(([k, i]) => [k, want.pause[i]])) };
   const play = (cfg, foe) => { const w = createWatch(); const { state } = playOut({ seed: id++, chars: [ch, foe[0]], levels: [cfg, foe[1]], flip: id % 2 === 0 }, (s) => w.see(s)); return { n: w.n(), w: state.rounds.filter((x) => x === 0).length, l: state.rounds.filter((x) => x === 1).length }; };
   const sample = (cfg, count) => { const out = []; for (let k = 0; k < count; k++) out.push(play(cfg, goal.foes[Math.floor((k + 0.5) * goal.foes.length / count)] || refs[0]).n); return traits(out); };
   const ratio = (a, b, soft, pow) => ((a + soft) / (b + soft)) ** pow;
@@ -76,6 +76,7 @@ export function buildPersona(games, ch, { seed = 1, rounds = 9, score = null } =
       t.next[k] = t.next[k].map((v, m) => clamp(v * ratio(want.next[j][m], got.next[j][m], 0.03, 0.8 * e), 0.002, 1)); const all2 = t.next[k].reduce((a, b) => a + b, 0); t.next[k] = t.next[k].map((v) => v / all2);
       t.pause[k] = clamp(t.pause[k] + (want.pause[j] - got.pause[j]) * 0.6 * e, 0, 400);
     }
+    t.dodge = clamp(t.dodge + (want.dodge - got.dodge) * 1.5 * e, 0, 1);
     t.reach = clamp(t.reach + (want.dashAt - got.dashAt) * e, 180, 480); t.stand = clamp(t.stand + (want.shotAt - got.shotAt) * e, 180, 580);
     let gap = 0; let n = 0; for (let k = 0; k < 16; k++) { const foe = refs[k % 2]; const m = play(personaConfig(power, h, t), foe); gap += m.w - (m.w + m.l) * expect(goal.score, SCORES[foe[1]]); n += m.w + m.l; }
     power = clamp(power - (gap / n) * 1.5 * e, ...POWER);

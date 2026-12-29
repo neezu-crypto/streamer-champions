@@ -10,7 +10,7 @@ export const OPENING = 180; // 라운드 시작으로 보는 프레임(3초)
 const BEHIND = 150; // 체력이 이만큼 뒤지면 몰린 것으로 본다
 const FOLLOW = 50; // 파고든 뒤 다음 행동으로 보는 프레임
 export const ACTS = ['Dash', 'Shot', 'Counter', 'Raid', 'Hop']; // 다음 행동을 셀 때의 순서. nx는 [앞 행동 × 5 + 다음 행동]의 횟수, nt는 그 사이의 프레임
-const COUNTS = ['dashGap', 'shotGap', 'walk', 'toward', 'away', 'left', 'right', 'near', 'mid', 'far', 'wide', 'evF', 'evB', 'evL', 'evR', 'inDash', 'inShot', 'inCounter', 'inNone', 'lowF', 'lowDash', 'lowGap', 'okF', 'okDash', 'okGap', 'ultN', 'ultWait', 'ultGap', 'rounds', 'opF', 'snap', 'opDash', 'opShot', 'opEvade', 'opGap'];
+const COUNTS = ['foeUlt', 'foeUltHit', 'dashGap', 'shotGap', 'walk', 'toward', 'away', 'left', 'right', 'near', 'mid', 'far', 'wide', 'evF', 'evB', 'evL', 'evR', 'inDash', 'inShot', 'inCounter', 'inNone', 'lowF', 'lowDash', 'lowGap', 'okF', 'okDash', 'okGap', 'ultN', 'ultWait', 'ultGap', 'rounds', 'opF', 'snap', 'opDash', 'opShot', 'opEvade', 'opGap'];
 
 // 상대를 바라볼 때 어느 쪽인지. 앞(F)·뒤(B)·왼쪽(L)·오른쪽(R)
 export function sideOf(tx, ty, nx, ny) { const a = tx * nx + ty * ny; const c = tx * ny - ty * nx; return Math.abs(a) >= Math.abs(c) ? (a > 0 ? 'F' : 'B') : c > 0 ? 'R' : 'L'; }
@@ -18,7 +18,7 @@ export function sideOf(tx, ty, nx, ny) { const a = tx * nx + ty * ny; const c = 
 // 한 경기에서 who의 버릇을 센다
 export function createWatch(who = 0) {
   const base = createTally(who); const n = Object.fromEntries(COUNTS.map((k) => [k, 0]));
-  const nx = Array(25).fill(0); const nt = Array(5).fill(0); let before = -1; let since = 0;
+  const nx = Array(25).fill(0); const nt = Array(5).fill(0); let before = -1; let since = 0; let struck = false;
   let was = null; let round = 0; let clock = 0; let full = 0; let into = 0;
   const settle = (how) => { if (into) { n[`in${how}`]++; into = 0; } };
   return {
@@ -27,6 +27,7 @@ export function createWatch(who = 0) {
       base.see(s); const me = s.f[who]; const foe = s.f[1 - who];
       // 필살기는 컷인 때문에 싸움 밖에서 시작되므로 먼저 센다
       for (const e of s.ev) if (e.f === s.frame && e.k === 'cutin' && e.who === who) { n.ultN++; n.ultWait += Math.min(full, 1200); n.ultGap += dist(me, foe); full = 0; }
+      for (const e of s.ev) if (e.f === s.frame && e.who === 1 - who) { if (e.k === 'cutin') { n.foeUlt++; struck = false; } else if (e.k === 'hit' && e.kind === 'ult' && !struck) { n.foeUltHit++; struck = true; } } // 상대의 필살기를 피했는지
       if (s.round !== round) { round = s.round; clock = 0; settle('None'); was = null; before = -1; }
       if (s.phase !== 'fight' || s.cut) { was = null; return; }
       if (!clock++) n.rounds++;
@@ -69,6 +70,7 @@ export function traits(list) {
   const at = (k, i) => list.reduce((a, n) => a + (n[k]?.[i] || 0), 0); const USUAL = [0.4, 0.35, 0.1, 0.07, 0.08];
   const rows = ACTS.map((_, i) => { const v = USUAL.map((u, j) => at('nx', i * 5 + j)); const all = v.reduce((a, x) => a + x, 0); return { p: v.map((x, j) => (x + USUAL[j] * 4) / (all + 4)), t: (at('nt', i) + 100 * 4) / (all + 4) }; });
   return {
+    dodge: (c('foeUlt') - c('foeUltHit') + 2) / (c('foeUlt') + 4),
     next: rows.map((r) => r.p), pause: rows.map((r) => r.t), dashAt: (c('dashGap') + 230 * 4) / (c('dash') + 4), shotAt: (c('shotGap') + 390 * 4) / (c('shot') + 4),
     ...habits(list),
     raid: c('evF') / min, hop: (c('evB') + c('evL') + c('evR')) / min,

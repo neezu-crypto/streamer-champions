@@ -4,7 +4,7 @@ import { RULES } from './sim.js';
 import { SCORES, expect, rate } from './growth.js';
 
 // 화면과 서버의 전투·봇 계산이 같은지 견주는 번호. sim, fighters, ai, foe, match, replay를 고치면 올린다(시험이 알려 준다). 서버를 먼저 배포한다
-export const RANK_VERSION = 2;
+export const RANK_VERSION = 3;
 export const PLACE = 5; // 배치경기 판 수. 끝나면 첫 레이팅과 임시 봇이 생긴다
 export const FULL = 10; // 이만큼 끝내면 임시를 떼고 순위에 들어간다
 export const SHIFT = 1000; // 화면에 보이는 레이팅 = 봇 점수 + 1000

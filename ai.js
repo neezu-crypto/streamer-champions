@@ -50,7 +50,7 @@ export function createBot(seed, level, me) {
     return { x: f.x + x * 260, y: f.y + y * 260 };
   };
   // 어떤 행동 뒤에 무엇을 하는지까지 따라 한다(T.next가 있는 봇만). 방금 한 행동을 보고 다음 행동과 그때까지 걸리는 시간을 주인의 비율로 정한다
-  const NEXT = T?.next ? ['dash', 'shot', 'counter', 'raid', 'hop'] : null; let goal = null; let did = { st: '', t: 0 };
+  const NEXT = T?.next ? ['dash', 'shot', 'counter', 'raid', 'hop'] : null; let goal = null; let flee = 0; let did = { st: '', t: 0 };
   const plot = (s, f, o) => {
     const mine = f.st === 'dash' && f.step !== 1 ? '' : ['dash', 'shot', 'counter', 'evade'].includes(f.st) ? f.st : ''; const began = mine && (did.st !== f.st || f.t < did.t); did = { st: f.st, t: f.t }; if (!began) return;
     let kind = mine; if (mine === 'evade') { const x = o.x - f.x; const y = o.y - f.y; const a = x * f.dx + y * f.dy; kind = a > 0 && a >= Math.abs(x * f.dy - y * f.dx) ? 'raid' : 'hop'; }
@@ -140,7 +140,8 @@ export function createBot(seed, level, me) {
     if (u.st === 'ult' && !s.cut && u.up < 2) {
       const key = `u${s.round}:${u.ux}`;
       if (rolled.has(key)) return;
-      const spec = FIGHTERS[u.ch].ult; const ok = once(key, cfg.react);
+      const spec = FIGHTERS[u.ch].ult; const ok = once(key, T?.dodge ?? cfg.react); // dodge: 주인이 필살기를 피하는 만큼
+      if (ok && T?.dodge !== undefined) flee = s.frame + Math.max(0, (spec.slam || spec.s) - u.t) + (spec.kind === 'march' ? spec.gap * spec.count : spec.kind === 'chair' ? 24 : 4); // 공격이 닿을 때까지 돌아서지 않는다
       if (spec.kind === 'chair' || spec.kind === 'spin') {
         const off = (f.x - u.x) * -u.dy + (f.y - u.y) * u.dx;
         if (spec.kind === 'spin' && (Math.abs(off) > spec.reach + 50 || d > spec.range + spec.reach + 60)) return;
@@ -356,7 +357,7 @@ export function createBot(seed, level, me) {
       if (s.frame >= r.at) {
         react = null; moveAt = s.frame + 16;
         if (r.how === 'dash') { if (f.cd[0]) return 0; calm = 0; plan = { kind: 'kite', t: 0, hits: 3, a: rnd() }; return cast(BTN.DASH, r.to); }
-        if (r.how === 'step') { hold = s.frame + 15; return go(r.to.x, r.to.y); }
+        if (r.how === 'step') { hold = Math.max(s.frame + 15, flee); return go(r.to.x, r.to.y); }
         return cast(r.how === 'counter' ? BTN.COUNTER : BTN.EVADE, r.how === 'counter' ? o : r.to);
       }
       if (r.at - s.frame < 8) return 0;
