@@ -1,0 +1,19 @@
+.DS_Store
+._*
+*.log
+node_modules/
+# 로컬 전용: 기획 문서와 지침
+docs/
+AGENTS.md
+CLAUDE.md
+# 공개하지 않는 것: 서버 코드, 시험, 개발자용 화면
+functions/
+server/
+test/
+record-check.js
+rank-pool.js
+quiz.html
+quiz.js
+quiz-worker.js
+firebase.json
+.firebaserc

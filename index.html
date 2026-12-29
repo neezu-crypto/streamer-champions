@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com https://developers.kakao.com https://t1.kakaocdn.net https://www.google.com; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://stimg.sooplive.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://us-central1-soop-stock-market.cloudfunctions.net https://soop-stock-market-default-rtdb.firebaseio.com https://*.kakao.com https://www.gstatic.com https://apis.google.com https://content-firebaseappcheck.googleapis.com https://www.google.com; frame-src https://soop-stock-market.firebaseapp.com https://*.kakao.com https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>스트리머 챔피언스</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<section id="pc-only" hidden>
+  <h1>스트리머 챔피언스</h1>
+  <p>PC에서 플레이해 주세요.</p>
+  <p>마우스와 키보드로 하는 게임이라 휴대폰과 태블릿에서는 할 수 없습니다.</p>
+</section>
+<main>
+  <div id="stage">
+    <canvas id="view" width="1280" height="720" role="img" aria-label="두 캐릭터의 대전 화면"></canvas>
+    <button id="full" type="button">전체 화면</button>
+    <p id="held" hidden>일시 정지 · 화면을 누르면 계속</p>
+    <section id="guide" aria-live="polite" hidden>
+      <small id="guide-no"></small>
+      <h2 id="guide-title"></h2>
+      <p id="guide-hint"></p>
+      <button id="skip" type="button">연습 건너뛰기</button>
+    </section>
+    <form id="lobby" autocomplete="off">
+      <h1>스트리머 챔피언스</h1>
+      <label for="name">캐릭터 이름</label>
+      <input id="name" type="text" maxlength="8" enterkeyhint="go" spellcheck="false">
+      <p>8자까지. 비워 두면 원래 이름으로 시작합니다.</p>
+      <span id="pick-me">내 캐릭터</span>
+      <div id="pick" class="seg" role="group" aria-labelledby="pick-me"></div>
+      <span id="pick-side">시작 위치</span>
+      <div id="side" class="seg" role="group" aria-labelledby="pick-side">
+        <button type="button" value="left">왼쪽</button>
+        <button type="button" value="right">오른쪽</button>
+      </div>
+      <p id="foe-note">초보 봇부터 시작합니다. 이기면 더 강한 상대가 나옵니다.</p>
+      <button id="start" type="submit" class="main">게임 시작</button>
+      <button id="rank-open" type="button">랭킹 모드</button>
+      <details id="dev" hidden>
+        <summary>개발용 도구 (공개 화면에는 없음)</summary>
+        <div id="duel" class="tools" hidden>
+          <button id="d-start" type="button"></button>
+          <button id="d-save" type="button">기록 저장</button>
+          <button id="d-clear" type="button">지우기</button>
+        </div>
+        <div id="boss" class="tools" hidden>
+          <button id="b-start" type="button"></button>
+          <button id="b-save" type="button">기록 저장</button>
+          <button id="b-clear" type="button">지우기</button>
+        </div>
+        <div id="persona" class="tools" hidden>
+          <button id="p-start" type="button">내 버릇 봇과 대결</button>
+          <button id="p-watch" type="button">구경</button>
+          <a id="p-quiz" href="quiz.html">맞히기</a>
+        </div>
+        <p id="p-note" hidden></p>
+        <div id="measure" class="tools" hidden>
+          <button id="m-start" type="button"></button>
+          <button id="m-save" type="button">기록 저장</button>
+          <button id="m-clear" type="button">지우기</button>
+        </div>
+      </details>
+    </form>
+    <section id="rank" aria-labelledby="rank-title" hidden>
+      <h2 id="rank-title">랭킹 모드</h2>
+      <p id="rank-stage"></p>
+      <strong id="rank-score"></strong>
+      <div id="rank-dots" aria-hidden="true"></div>
+      <p id="rank-info"></p>
+      <p id="rank-habit"></p>
+      <p id="rank-wait">확인하는 중입니다…</p>
+      <button id="rank-start" type="button" class="main">경기 시작</button>
+      <div id="rank-need">
+        <p id="login-state">랭킹 모드는 인증한 스트리머만 할 수 있습니다.</p>
+        <button id="login" type="button" class="main">스트리머 인증</button>
+      </div>
+      <div id="rank-agree">
+        <p><b id="rank-name"></b> 이름으로 참가합니다.</p>
+        <ul>
+          <li>랭킹전을 서버에 저장하고, 나처럼 싸우는 봇을 만듭니다.</li>
+          <li>다른 스트리머가 내 이름의 봇과 겨루고, 순위표에 내 이름이 나옵니다.</li>
+          <li>언제든 그만두고 모두 지울 수 있습니다. <a href="privacy.html" target="_blank" rel="noopener">자세히</a></li>
+        </ul>
+        <button id="rank-join" type="button" class="main">동의하고 참가</button>
+      </div>
+      <div class="tools"><button id="rank-table" type="button">순위표</button><button id="rank-back" type="button">시작 화면</button></div>
+      <div id="rank-more"><button id="rank-clear" type="button">랭킹 그만두기</button><button id="logout" type="button" hidden>로그아웃</button></div>
+    </section>
+    <section id="result" aria-live="polite" hidden>
+      <h2 id="result-title"></h2>
+      <p id="result-sub"></p>
+      <div class="row">
+        <button id="watch-again" type="button">다시 보기</button>
+        <button id="keep-this" type="button">보관</button>
+        <button id="change" type="button">이름·캐릭터 바꾸기</button>
+        <button id="next" type="button" class="main">한 판 더</button>
+      </div>
+    </section>
+  </div>
+
+  <section id="live-panel" aria-label="경기 조작">
+    <button id="pause" type="button" class="ingame">일시 정지</button>
+    <button id="again" type="button" class="ingame">처음부터 다시</button>
+    <button id="home" type="button" class="ingame">시작 화면</button>
+    <label class="check"><input id="sound" type="checkbox" checked> 소리</label>
+    <button id="open-list" type="button">지난 경기</button>
+  </section>
+
+  <p id="how"><b>마우스 클릭</b> 이동(누르고 있으면 따라감) · <b>마우스 방향</b>으로 조준 · <b>Q</b> 돌진(맞으면 이어서 3타) · <b>W</b> 원거리 · <b>E</b> 반격 · <b>R</b> 필살기 · <b>F</b> 회피 · <b>S</b> 멈춤 · <b>Esc</b> 일시 정지</p>
+
+  <section id="replay-panel" aria-label="다시 보기 조작" hidden>
+    <div id="track">
+      <input id="bar" type="range" min="0" value="0" step="1" aria-label="재생 위치">
+      <div id="marks"></div>
+    </div>
+    <div class="row legend"><span class="k-ult">필살기</span><span class="k-counter">반격 성공</span><span class="k-ko">KO</span><span id="where"></span></div>
+    <div class="row">
+      <button data-go="round-" type="button">이전 라운드</button>
+      <button data-go="-60" type="button" title="←">−1초</button>
+      <button data-go="-1" type="button" title=",">−1프레임</button>
+      <button id="r-play" type="button" class="main" title="스페이스">재생</button>
+      <button data-go="1" type="button" title=".">+1프레임</button>
+      <button data-go="60" type="button" title="→">+1초</button>
+      <button data-go="round+" type="button">다음 라운드</button>
+      <div class="seg" id="r-speed" role="group" aria-label="재생 속도"></div>
+      <label class="check"><input id="detail" type="checkbox"> 자세히 보기</label>
+      <button id="r-keep" type="button">보관</button>
+      <button id="r-close" type="button">닫기</button>
+    </div>
+    <div id="detail-box" hidden></div>
+  </section>
+  <p id="notice" role="status"></p>
+  <footer><a href="terms.html">이용약관</a> · <a href="privacy.html">개인정보 처리방침</a></footer>
+</main>
+
+<dialog id="list" aria-labelledby="list-title">
+  <header><h2 id="list-title">지난 경기</h2><button id="close-list" type="button">닫기</button></header>
+  <p>최근 10경기만 이 브라우저에 남습니다. ‘보관’한 경기는 지워지지 않습니다(최대 10개).</p>
+  <ul id="list-items"></ul>
+</dialog>
+<dialog id="board" aria-labelledby="board-title">
+  <header><h2 id="board-title">순위표</h2><button id="close-board" type="button">닫기</button></header>
+  <p id="board-note"></p>
+  <ol id="board-items"></ol>
+</dialog>
+</body>
+</html>
