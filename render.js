@@ -209,16 +209,18 @@ export function createRenderer(canvas) {
     return { ...s, f: s.f.map((f, i) => ({ ...f, x: lerp(f.x, i === w ? win : lose, e) })) };
   }
 
+  // film: 영상 촬영용 카메라. 두 캐릭터의 x·y 목록을 받아 { cx, cy, z, r(기울기) }를 돌려주는 함수다. 주면 점수판·체력 막대·큰 글자를 숨기고 그 자리를 비춘다
   // from: 바로 앞 프레임의 두 캐릭터 위치. 없으면 지금 프레임을 그대로 그린다
-  function draw(s, { a = 1, from = null, calm = false, detail = false, me = -1, clicks = [], names = s.f.map((f) => FIGHTERS[f.ch].name), lobby = false, training = null } = {}) {
+  function draw(s, { a = 1, from = null, calm = false, detail = false, me = -1, clicks = [], names = s.f.map((f) => FIGHTERS[f.ch].name), lobby = false, training = null, film = null } = {}) {
     const alts = [false, s.f[0].ch === s.f[1].ch];
     if (s.phase === 'over' && s.result >= 0) { s = spread(s, a - 1); from = null; }
     const near = (i) => from && Math.abs(from[i].x - s.f[i].x) + Math.abs(from[i].y - s.f[i].y) < 90;
     const xs = s.f.map((f, i) => (near(i) ? lerp(from[i].x, f.x, a) : f.x)); const ys = s.f.map((f, i) => (near(i) ? lerp(from[i].y, f.y, a) : f.y));
-    const b = a - 1; cam = camera(s, xs, ys, b);
+    const b = a - 1; cam = film ? film(xs, ys) : camera(s, xs, ys, b);
     const [sx, sy] = shake(s, b, calm);
     c.setTransform(k, 0, 0, k, ox, oy); 
-    c.save(); c.translate(640 + sx - cam.cx * cam.z, 360 + sy - cam.cy * cam.z); c.scale(cam.z, cam.z);
+    c.save(); if (film && cam.r) { c.translate(640, 360); c.rotate(cam.r); c.translate(-640, -360); }
+    c.translate(640 + sx - cam.cx * cam.z, 360 + sy - cam.cy * cam.z); c.scale(cam.z, cam.z);
     drawFloor(c, art);
     drawBack(c, s, Math.max(0, b), alts);
     for (const m of clicks) { const q = m.age / 0.45; c.strokeStyle = '#c9f24b'; c.lineWidth = 6 * (1 - q); c.beginPath(); c.ellipse(m.x, m.y * KY, 34 * (1 - q) + 5, (34 * (1 - q) + 5) * KY, 0, 0, 7); c.stroke(); }
@@ -231,10 +233,11 @@ export function createRenderer(canvas) {
     const list = [];
     s.f.forEach((f, i) => list.push({ y: ys[i] + (f.st === 'down' ? -30 : 0), fn: () => fighter(s, i, xs[i], ys[i], b, alts[i], calm) }));
     list.sort((p, q) => p.y - q.y).forEach((o) => o.fn());
-    shots(s, a, alts); (me === 0 ? [1, 0] : [0, 1]).forEach((i) => overhead(s, i, xs[i], ys[i], b, alts[i], i === me, calm, names[i], lobby)); // 내 것을 맨 위에
+    shots(s, a, alts); if (!film) (me === 0 ? [1, 0] : [0, 1]).forEach((i) => overhead(s, i, xs[i], ys[i], b, alts[i], i === me, calm, names[i], lobby)); // 내 것을 맨 위에
     drawFront(c, s, b, alts);
     if (detail) areas(s);
     c.restore();
+    if (film) { drawScreen(c, s, b, calm); if (s.cut) drawCutin(c, s, b, alts[s.cut.who]); return; }
     if (lobby) return; // 시작 화면에서는 필드와 두 캐릭터, 이름만 보인다
     drawScreen(c, s, b, calm); hud(s, alts, me, s.f.map((f, i) => [640 + (xs[i] - cam.cx) * cam.z, 360 + (ys[i] * KY - cam.cy) * cam.z]), names, training);
     banner(s, b, (i) => [640 + (xs[i] - cam.cx) * cam.z, 360 + (ys[i] * KY - cam.cy - 184) * cam.z], names);
