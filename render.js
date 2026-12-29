@@ -233,11 +233,11 @@ export function createRenderer(canvas) {
     const list = [];
     s.f.forEach((f, i) => list.push({ y: ys[i] + (f.st === 'down' ? -30 : 0), fn: () => fighter(s, i, xs[i], ys[i], b, alts[i], calm) }));
     list.sort((p, q) => p.y - q.y).forEach((o) => o.fn());
-    shots(s, a, alts); if (!film) (me === 0 ? [1, 0] : [0, 1]).forEach((i) => overhead(s, i, xs[i], ys[i], b, alts[i], i === me, calm, names[i], lobby)); // 내 것을 맨 위에
+    shots(s, a, alts); if (!film || cam.ui) (me === 0 ? [1, 0] : [0, 1]).forEach((i) => overhead(s, i, xs[i], ys[i], b, alts[i], i === me, calm, names[i], lobby)); // 내 것을 맨 위에
     drawFront(c, s, b, alts);
     if (detail) areas(s);
     c.restore();
-    if (film) { drawScreen(c, s, b, calm); if (s.cut) drawCutin(c, s, b, alts[s.cut.who]); return; }
+    if (film && !cam.ui) { drawScreen(c, s, b, calm); if (s.cut) drawCutin(c, s, b, alts[s.cut.who]); return; }
     if (lobby) return; // 시작 화면에서는 필드와 두 캐릭터, 이름만 보인다
     drawScreen(c, s, b, calm); hud(s, alts, me, s.f.map((f, i) => [640 + (xs[i] - cam.cx) * cam.z, 360 + (ys[i] * KY - cam.cy) * cam.z]), names, training);
     banner(s, b, (i) => [640 + (xs[i] - cam.cx) * cam.z, 360 + (ys[i] * KY - cam.cy - 184) * cam.z], names);
