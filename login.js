@@ -25,11 +25,20 @@ async function session() {
   try { return of(JSON.parse(localStorage.getItem(key))); } catch { return null; }
 }
 
+// 공통 준비: 앱과 App Check. 로그인 없이 부르는 공유도 이것만 쓴다
+let base = null;
+const open = () => base ||= (async () => {
+  const [{ initializeApp }, C, { getFunctions, httpsCallable }] = await Promise.all([import(`${SDK}firebase-app.js`), import(`${SDK}firebase-app-check.js`), import(`${SDK}firebase-functions.js`)]);
+  const app = initializeApp(CONFIG); C.initializeAppCheck(app, { provider: new C.ReCaptchaEnterpriseProvider(SITE_KEY), isTokenAutoRefreshEnabled: true }); // 서버는 이 사이트에서 온 요청만 받는다
+  return { app, getFunctions, httpsCallable };
+})().catch((e) => { base = null; throw e; });
+// 다시 보기 하나를 공개 링크로 만든다: { id }
+export const shareGame = async (q) => { const b = await open(); return (await b.httpsCallable(b.getFunctions(b.app, 'us-central1'), 'championsShare', { timeout: 30000 })(q)).data; };
+
 let kit = null;
 function prepare(onChange) {
   return kit ||= (async () => {
-    const [{ initializeApp }, A, { getFunctions, httpsCallable }, { createSeriesLogin }, C] = await Promise.all([import(`${SDK}firebase-app.js`), import(`${SDK}firebase-auth.js`), import(`${SDK}firebase-functions.js`), import('./series-login.js'), import(`${SDK}firebase-app-check.js`)]);
-    const app = initializeApp(CONFIG); C.initializeAppCheck(app, { provider: new C.ReCaptchaEnterpriseProvider(SITE_KEY), isTokenAutoRefreshEnabled: true }); // 랭킹 서버는 이 사이트에서 온 요청만 받는다
+    const [{ app, getFunctions, httpsCallable }, A, { createSeriesLogin }] = await Promise.all([open(), import(`${SDK}firebase-auth.js`), import('./series-login.js')]);
     const auth = A.getAuth(app);
     if (!window.Kakao) { const s = document.createElement('script'); s.src = 'https://developers.kakao.com/sdk/js/kakao.js'; s.async = true; document.head.append(s); }
     const login = createSeriesLogin({ auth, functions: getFunctions(app, 'us-central1'), source: 'streamer-champions', soopSearchScript: './soop-verify-search.js', title: '스트리머 챔피언스 인증', intro: '스트리머 인증을 하면 돼요. 이미 인증한 계정이 있으면 Google·카카오로 들어와도 돼요.', sdk: { ...A, httpsCallable }, onChange });

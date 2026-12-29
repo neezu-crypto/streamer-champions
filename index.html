@@ -97,12 +97,14 @@
       <div class="tools"><button id="rank-table" type="button">순위표</button><button id="rank-back" type="button">시작 화면</button></div>
       <div id="rank-more"><button id="rank-clear" type="button">랭킹 그만두기</button><button id="logout" type="button" hidden>로그아웃</button></div>
     </section>
+    <p id="toast" role="status" hidden></p>
     <section id="result" aria-live="polite" hidden>
       <h2 id="result-title"></h2>
       <p id="result-sub"></p>
       <div class="row">
         <button id="watch-again" type="button">다시 보기</button>
         <button id="keep-this" type="button">보관</button>
+        <button id="share-this" type="button">공유</button>
         <button id="change" type="button">이름·캐릭터 바꾸기</button>
         <button id="next" type="button" class="main">한 판 더</button>
       </div>
@@ -136,6 +138,7 @@
       <div class="seg" id="r-speed" role="group" aria-label="재생 속도"></div>
       <label class="check"><input id="detail" type="checkbox"> 자세히 보기</label>
       <button id="r-keep" type="button">보관</button>
+      <button id="r-share" type="button">링크 공유</button>
       <button id="r-close" type="button">닫기</button>
     </div>
     <div id="detail-box" hidden></div>

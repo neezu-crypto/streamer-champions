@@ -13,7 +13,7 @@ import { createLocal, createOnline } from './rank-play.js';
 import { FORMAT, createLibrary, openReplay } from './replay.js';
 import { createRenderer } from './render.js';
 import { createInput } from './input.js';
-import { createAccount } from './login.js';
+import { createAccount, shareGame } from './login.js';
 import { createPublic } from './public-files.js';
 import { createTutorial } from './tutorial.js';
 import { playEvents, setSound, unlock } from './sound.js';
@@ -247,6 +247,7 @@ function finish() {
   const id = `${Date.now().toString(36)}-${rec.seed.toString(36)}`;
   current = { ...rec, id, at: Date.now(), kept: false };
   $('result').className = rec.levels[0] !== 'human' || rec.result.winner < 0 ? '' : rec.result.winner ? 'lose' : 'win';
+  $('share-this').hidden = !canShare(rec);
   const testing = match.cfg.measure || match.cfg.duel; const vs = match.cfg.duel; const log = vs ? DUEL[vs].log : measure;
   const full = (foe) => ({ ...rec, bot: DUEL[foe].version, styles: match.styles });
   if (testing) { if (!log.add(vs ? full(vs) : rec, current.at)) notice('저장 공간이 부족해 이번 경기를 기록에 넣지 못했습니다. 기록을 저장한 뒤 지난 경기의 보관을 줄여 주세요.'); } else if (!library.add(rec, id, current.at)) notice('저장 공간이 부족해 이번 경기는 기록하지 못했습니다. 지금 바로는 다시 볼 수 있습니다.');
@@ -419,8 +420,35 @@ function openRecord(rec, back = null) { // back: 닫은 뒤 돌아갈 화면
   }
   const saved = library.all().find((r) => r.id === rec.id);
   $('r-keep').disabled = !saved;
-  text($('r-keep'), saved?.kept ? '보관 해제' : '보관');
+  text($('r-keep'), saved?.kept ? '보관 해제' : '보관'); $('r-share').hidden = !canShare(rec);
   paintReplaySpeed(); paintReplay();
+}
+
+// 링크로 공유. 내가 직접 한 경기만 올릴 수 있고, 누르기 전에는 아무것도 보내지 않는다. 보는 사람은 공개 파일만 읽는다
+const canShare = (rec) => rec.levels[0] === 'human'; const links = new Map();
+let toastEnd = 0;
+function toast(v, ms = 3500) { clearTimeout(toastEnd); const el = $('toast'); text(el, v); el.hidden = !v; toastEnd = setTimeout(() => { el.hidden = true; }, ms); } // 눈에 띄게 화면 가운데에 잠깐 띄운다
+async function share(rec, button) {
+  const key = `${rec.seed}-${rec.frames}`; let id = links.get(key);
+  if (!id) {
+    if (!confirm('이 경기의 링크를 만들까요? 링크가 있으면 누구나 볼 수 있습니다. 캐릭터 이름과 경기 조작 기록이 서버에 90일 동안 보관됩니다.')) return;
+    button.disabled = true; toast('링크를 만들고 있습니다…', 40000);
+    try {
+      const send = home && query.has('rank') ? (await import('./test/fake-rank.js')).share : shareGame;
+      id = (await send({ v: rec.v, rules: rec.rules, seed: rec.seed, chars: rec.chars, flip: !!rec.flip, bot: typeof rec.levels[1] === 'string', names: [0, 1].map((i) => nameOf(rec, i)), in: rec.in })).id; links.set(key, id);
+    } catch (e) { toast(excuse(e), 6000); return; } finally { button.disabled = false; }
+  }
+  const url = `${location.origin}${location.pathname}?r=${id}`;
+  try { await navigator.clipboard.writeText(url); toast('링크를 복사했습니다!\n원하는 곳에 붙여 넣으세요.'); } catch { toast('', 0); prompt('아래 링크를 복사해 주세요.', url); }
+}
+// 공유 링크(?r=번호)로 들어왔으면 그 경기를 연다. 닫으면 주소에서 번호를 지우고 시작 화면으로 간다
+async function openShared(id) {
+  const clear = () => { const u = new URL(location.href); u.searchParams.delete('r'); history.replaceState(null, '', u); };
+  notice('공유된 경기를 불러오고 있습니다…'); const mark = turn;
+  let got; try { got = await (await openFiles()).shared(id); } catch { if (turn === mark) notice('경기를 불러오지 못했습니다. 새로고침해 주세요.'); return; }
+  if (turn !== mark) return; // 기다리는 동안 다른 것을 시작했다
+  if (!got) { clear(); notice('없는 링크이거나 90일이 지나 지워진 경기입니다.'); return; }
+  notice(''); openRecord({ ...got.rec, id: '', at: got.at }, clear); if (!replay) clear();
 }
 
 function closeReplay() {
@@ -544,6 +572,7 @@ $('pause').addEventListener('click', () => setPaused(!paused));
 $('sound').addEventListener('change', (e) => setSound(e.target.checked));
 $('watch-again').addEventListener('click', () => openRecord(current));
 $('keep-this').addEventListener('click', () => { if (keep(current.id, true)) { text($('keep-this'), '보관됨'); $('keep-this').disabled = true; } });
+$('share-this').addEventListener('click', () => share(current, $('share-this'))); $('r-share').addEventListener('click', () => share(replay.rec, $('r-share')));
 $('open-list').addEventListener('click', async () => { if (playing()) setPaused(true); await loadShown(); if ($('list').open) return; paintList(); $('list').showModal(); });
 $('close-list').addEventListener('click', () => $('list').close());
 $('r-play').addEventListener('click', () => setPlaying(!replay.playing));
@@ -638,4 +667,5 @@ renderer.resize(view.clientWidth || 1280, view.clientHeight || 720, devicePixelR
 if (pcOnly) { document.querySelector('main').hidden = true; $('pc-only').hidden = false; } else {
   goLobby();
   requestAnimationFrame((t) => { last = t; loop(t); });
+  if (query.has('r')) openShared(query.get('r'));
 }
