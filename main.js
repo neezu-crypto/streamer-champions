@@ -289,14 +289,39 @@ async function openLink() {
 function paintRank(mode) {
   const v = ranked; const ready = mode === 'ready';
   for (const id of ['rank-stage', 'rank-score', 'rank-dots', 'rank-info', 'rank-start']) $(id).hidden = !ready;
-  $('rank-table').hidden = !ready; $('rank-need').hidden = mode !== 'need'; $('rank-agree').hidden = mode !== 'agree'; $('rank-wait').hidden = mode !== 'wait'; $('rank-habit').hidden = true; $('rank-more').hidden = !ready;
+  $('rank-table').hidden = !ready; $('rank-need').hidden = mode !== 'need'; $('rank-agree').hidden = mode !== 'agree'; $('rank-wait').hidden = mode !== 'wait'; $('my-bot').hidden = true; $('rank').classList.remove('duo'); $('rank-more').hidden = !ready;
   if (!ready) return;
   text($('rank-stage'), v.stage === 'place' ? '배치경기' : v.stage === 'temp' ? '임시 레이팅' : '레이팅');
   text($('rank-score'), v.stage === 'place' ? `${v.done} / ${PLACE}` : String(v.rating));
   $('rank-dots').replaceChildren(...Array.from({ length: v.stage === 'full' ? 0 : v.stage === 'place' ? PLACE : FULL }, (_, i) => { const e = document.createElement('i'); e.className = i < v.done ? 'on' : ''; return e; }));
   text($('rank-info'), v.stage === 'place' ? `${PLACE}경기를 마치면 첫 레이팅과 내 봇이 생깁니다.` : v.stage === 'temp' ? `${v.wins}승 ${v.losses}패 · ${FULL - v.done}경기 더 하면 순위표에 들어갑니다.` : `${v.wins}승 ${v.losses}패 · ${v.place}위`);
-  $('rank-habit').hidden = v.stage === 'place'; text($('rank-habit'), `내 봇${v.stage === 'temp' ? '(임시)' : ''}: ${v.habit.length ? v.habit.join(', ') : '고르게 싸웁니다'}`);
+  if (v.stage !== 'place') paintBot(v);
   text($('rank-start'), v.stage === 'place' ? '배치경기 시작' : '경기 시작'); text($('rank-clear'), link.online ? '랭킹 그만두기' : '시험 기록 지우기');
+}
+// 내 봇 전적. 내가 없는 동안 다른 스트리머가 내 봇과 싸운 결과다
+let myBot = null; let botNews = null; const BOT_SEEN = 'streamer-duel:bot-seen';
+const tally = (w, l, d) => [w && `${w}승`, l && `${l}패`, d && `${d}무`].filter(Boolean).join(' ');
+// 지난번에 본 뒤로 늘어난 만큼. 이 브라우저에만 적어 두므로 서버를 더 부르지 않는다
+function countNews(id, b) {
+  let old = null; try { old = JSON.parse(store.getItem(BOT_SEEN) || 'null'); } catch { /* 없으면 처음 보는 것 */ }
+  try { store.setItem(BOT_SEEN, JSON.stringify({ id, w: b.w, l: b.l, d: b.d })); } catch { /* 저장이 안 되면 다음에도 처음 보는 것으로 한다 */ }
+  return old?.id === id && b.w >= old.w && b.l >= old.l && b.d >= old.d ? tally(b.w - old.w, b.l - old.l, b.d - old.d) : '';
+}
+function paintBot(v) {
+  const b = myBot; const n = b ? b.w + b.l + b.d : 0; const made = !!FIGHTERS[b?.ch];
+  $('my-bot').hidden = false; $('rank').classList.add('duo'); text($('my-bot-title'), v.stage === 'temp' ? '내 봇 (임시)' : '내 봇'); text($('rank-habit'), v.habit.length ? v.habit.join(', ') : '고르게 싸웁니다');
+  $('my-bot-face').replaceChildren(...(made ? [face(b.ch)] : []));
+  $('my-bot-sum').hidden = $('my-bot-bar').hidden = !n; $('my-bot-none').hidden = !!n;
+  text($('my-bot-record'), tally(b?.w, b?.l, b?.d)); const rate = n ? Math.round((b.w + b.d / 2) / n * 100) : 0; text($('my-bot-rate'), `승률 ${rate}%`); $('my-bot-bar').firstElementChild.style.width = `${rate}%`;
+  $('my-bot-new').hidden = !botNews; text($('my-bot-new'), `지난번 뒤로 ${botNews}`);
+  text($('my-bot-none'), !link.online ? '다른 사람과 싸운 전적은 서버에 연결했을 때만 나옵니다.' : b && !made ? '내 봇을 만들고 있습니다. 잠시 후 다시 열어 주세요.' : '아직 내 봇과 싸운 스트리머가 없습니다. 다른 스트리머가 랭킹전에서 내 봇을 만나면 결과가 여기에 나옵니다.');
+  $('my-bot-log').replaceChildren(...(b?.log || []).map((x) => {
+    const li = cell('li', ''); const how = x.r === 1 ? '승' : x.r === 0 ? '패' : '무';
+    li.append(cell('b', how, x.r === 1 ? 'won' : x.r === 0 ? 'lost' : ''), cell('span', x.name), cell('small', x.left ? '상대 기권' : agoOf(x.at))); return li;
+  }));
+}
+function agoOf(at) {
+  const m = Math.max(0, Math.floor((Date.now() - at) / 60_000)); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`;
 }
 const onRank = () => !match && !$('rank').hidden;
 async function loadRank(say = '') {
@@ -304,7 +329,7 @@ async function loadRank(say = '') {
   try {
     const r = await (await openLink()).load(); if (!onRank()) return;
     if (r.agree) { text($('rank-name'), r.name); paintRank('agree'); return; }
-    ranked = r.view; paintRank('ready'); notice(r.left === null ? say : `끝내지 않은 랭킹전이 있어 진 것으로 셌습니다${r.left ? `(레이팅 ${signed(r.left)})` : ''}.`); $('rank-start').focus({ preventScroll: true });
+    ranked = r.view; myBot = r.bot || null; botNews = myBot ? countNews(ranked.id, myBot) : ''; paintRank('ready'); notice(r.left === null ? say : `끝내지 않은 랭킹전이 있어 진 것으로 셌습니다${r.left ? `(레이팅 ${signed(r.left)})` : ''}.`); $('rank-start').focus({ preventScroll: true });
   } catch (e) { if (!onRank()) return; paintRank('need'); notice(e?.details?.need === 'verify' || e?.code === 'functions/unauthenticated' ? '' : excuse(e)); }
 }
 function showRank(say = '') {
