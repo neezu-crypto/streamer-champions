@@ -13,7 +13,7 @@ export function createRenderer(canvas) {
   const ghost = document.createElement('canvas');
   ghost.width = 460; ghost.height = 400;
   const g = ghost.getContext('2d');
-  let art = null; let k = 1;
+  let art = null; let k = 1; let boards = null; // 전광판에 그릴 홍보
 
   let ox = 0; let oy = 0; // 1280x720 기준 화면을 가운데 두고 남는 폭은 필드로 채운다
   function resize(cssW, cssH, dpr) {
@@ -21,8 +21,9 @@ export function createRenderer(canvas) {
     if (canvas.width === w && canvas.height === h && art) return;
     canvas.width = w; canvas.height = h;
     const before = k; k = Math.min(w / 1280, h / 720); ox = (w - 1280 * k) / 2; oy = (h - 720 * k) / 2;
-    if (!art || Math.abs(before - k) > 0.02) art = createStage(k);
+    if (!art || Math.abs(before - k) > 0.02) art = createStage(k, boards);
   }
+  const setBoards = (v) => { boards = v; if (art) art = createStage(k, boards); };
 
   // 필드 전체가 화면을 꽉 채우는 고정 카메라. 쓰러진 순간과 승리 장면에서만 다가간다
   const WIDE = 1280 / AW;
@@ -247,5 +248,5 @@ export function createRenderer(canvas) {
   // 화면(0~1 비율) 위치가 가리키는 바닥 좌표. 마우스 조준에 쓴다
   const toWorld = (u, v) => ({ x: cam.cx + ((u * canvas.width - ox) / k - 640) / cam.z, y: (cam.cy + ((v * canvas.height - oy) / k - 360) / cam.z) / KY });
 
-  return { resize, draw, toWorld };
+  return { resize, draw, toWorld, setBoards };
 }

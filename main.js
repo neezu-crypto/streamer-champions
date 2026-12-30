@@ -15,6 +15,7 @@ import { createRenderer } from './render.js';
 import { createInput } from './input.js';
 import { createAccount, shareGame } from './login.js';
 import { createPublic } from './public-files.js';
+import { createPromo } from './promo.js';
 import { createTutorial } from './tutorial.js';
 import { playEvents, setSound, unlock } from './sound.js';
 
@@ -154,7 +155,7 @@ function paintLobby() {
   text($('foe-note'), `${growth.count() >= SCORE_FROM ? `실력 점수 ${showScore(growth.score())} · ` : ''}다음 상대: ${foeTitle(upNext())}`);
   readyClone(mine);
   if (lobby?.f[0].ch !== mine || !!lobby.flip !== flip) { lobby = createState({ seed: 1, chars: [mine, mine], flip }); lobby.f[1].x = -9999; } // 상대는 아직 보이지 않게 화면 밖에 둔다
-  paintMeasure();
+  paintMeasure(); sponsor?.refresh();
   dirty = true;
 }
 function face(id) { // 고르는 칸의 얼굴 그림
@@ -228,7 +229,7 @@ function begin(m) {
   if (replay) { replay.back = null; closeReplay(); } for (const d of document.querySelectorAll('dialog[open]')) d.close(); // 상대를 기다리는 동안 연 창이 경기를 가리지 않게 한다
   turn++;
   input.release();
-  match = m;
+  sponsor?.refresh(); match = m; // 전광판은 경기 사이에만 바뀐다
   match.saved = false;
   $('guide').hidden = !match.tutorial; document.body.classList.toggle('training', !!match.tutorial);
   if (match.tutorial) paintGuide();
@@ -242,7 +243,7 @@ function begin(m) {
 }
 
 function finish() {
-  match.saved = true;
+  match.saved = true; sponsor?.result();
   const rec = match.rec.finish(match.state);
   const id = `${Date.now().toString(36)}-${rec.seed.toString(36)}`;
   current = { ...rec, id, at: Date.now(), kept: false };
@@ -376,7 +377,13 @@ async function leave() {
 let files = null; let rows = [];
 const openFiles = async () => (files ||= createPublic(...(home && query.has('rank') ? [(await import('./test/fake-rank.js')).file] : [])));
 const cell = (tag, v, cls = '') => { const e = document.createElement(tag); e.textContent = v; if (cls) e.className = cls; return e; };
+function tab(v) { // 순위표의 두 갈래: skill 실력, cheer 후원, '' 갈래를 숨김
+  $('board-tabs').hidden = !v || !sponsor?.hasCheer(); for (const b of $('board-tabs').children) b.setAttribute('aria-pressed', String(b.value === v)); $('board-skill').hidden = v === 'cheer'; $('board-cheer').hidden = v !== 'cheer';
+}
+function openCheer() { text($('board-title'), '순위표'); $('board-back').hidden = true; tab('cheer'); sponsor.cheer(); if (!$('board').open) $('board').showModal(); }
+async function openSkill() { try { rows = link && !link.online ? (await link.board()).rows : await (await openFiles()).board(); if ($('board').open) paintBoard(); } catch { tab('skill'); $('board-items').replaceChildren(); text($('board-note'), '순위표를 불러오지 못했습니다. 잠시 후 다시 해 주세요.'); } }
 function paintBoard() {
+  tab('skill');
   const need = onRank() && ranked ? Math.max(0, FULL - ranked.done) : 0;
   text($('board-title'), '순위표'); $('board-back').hidden = true;
   text($('board-note'), rows.length ? `${need ? `나는 ${need}경기를 더 마치면 들어갑니다. ` : ''}이름을 누르면 최근 5경기를 볼 수 있습니다.` : `아직 순위에 오른 스트리머가 없습니다. 랭킹전 ${FULL}경기를 마치면 들어갑니다.`);
@@ -393,7 +400,7 @@ async function openBoard() {
 }
 async function openRecent(who) {
   let list; try { list = await (await openFiles()).recent(who.id); } catch { text($('board-note'), '경기를 불러오지 못했습니다. 잠시 후 다시 해 주세요.'); return; }
-  if (!$('board').open) return;
+  if (!$('board').open) return; tab('');
   text($('board-title'), `${who.name}의 최근 경기`); $('board-back').hidden = false;
   text($('board-note'), list.length ? '끝까지 치른 랭킹전 가운데 최근 5경기입니다.' : '아직 볼 수 있는 경기가 없습니다.');
   $('board-items').replaceChildren(...list.map(({ at, foe, rec }) => {
@@ -409,7 +416,7 @@ async function openRecent(who) {
 }
 $('rank-open').addEventListener('click', () => { $('name').value = cleanName($('name').value); try { store.setItem(NAME_KEY, $('name').value); } catch { /* 저장이 안 되면 다음에 다시 적으면 된다 */ } showRank(); });
 $('rank-start').addEventListener('click', playRank); $('rank-back').addEventListener('click', () => goLobby());
-for (const id of ['rank-table', 'board-open']) $(id).addEventListener('click', openBoard); $('board-back').addEventListener('click', paintBoard); $('close-board').addEventListener('click', () => $('board').close());
+for (const id of ['rank-table', 'board-open']) $(id).addEventListener('click', openBoard); $('board-back').addEventListener('click', paintBoard); $('close-board').addEventListener('click', () => $('board').close()); for (const b of $('board-tabs').children) b.addEventListener('click', () => (b.value === 'cheer' ? openCheer() : openSkill()));
 $('rank-join').addEventListener('click', async () => { $('rank-join').disabled = true; try { ranked = (await link.join()).view; if (onRank()) { paintRank('ready'); notice(''); } } catch (e) { notice(excuse(e)); } $('rank-join').disabled = false; });
 $('rank-clear').addEventListener('click', async () => {
   if (!confirm(link.online ? '랭킹을 그만둘까요? 레이팅, 경기 기록, 내 봇이 서버에서 모두 지워지며 되돌릴 수 없습니다. 다시 참가하는 것은 내일부터 할 수 있습니다.' : '시험판 랭킹 기록을 지울까요?')) return;
@@ -446,7 +453,7 @@ function openRecord(rec, back = null) { // back: 닫은 뒤 돌아갈 화면
   const saved = library.all().find((r) => r.id === rec.id);
   $('r-keep').disabled = !saved;
   text($('r-keep'), saved?.kept ? '보관 해제' : '보관'); $('r-share').hidden = !canShare(rec);
-  paintReplaySpeed(); paintReplay();
+  paintReplaySpeed(); paintReplay(); sponsor?.replay();
 }
 
 // 링크로 공유. 내가 직접 한 경기만 올릴 수 있고, 누르기 전에는 아무것도 보내지 않는다. 보는 사람은 공개 파일만 읽는다
@@ -577,6 +584,12 @@ const account = createAccount(store, ({ on, canOut, busy, say, done }) => {
   text($('login-state'), say || '랭킹 모드는 인증한 스트리머만 할 수 있습니다.');
   $('login').disabled = busy; $('logout').hidden = !on || !canOut; if (done && onRank()) loadRank();
 });
+// 스트리머 홍보. 못 받아도 게임은 그대로 된다. ?promo는 이 컴퓨터에서만 쓰는 가짜 서버
+let sponsor = null;
+async function startPromo() {
+  const fake = home && query.has('promo') ? await import('./test/fake-promo.js') : null;
+  sponsor = createPromo({ store, account: fake ? fake.account : account, load: fake ? fake.load : async () => (await openFiles()).promo(), excuse, openCheer, idle: () => !playing(), onWall: (v) => { renderer.setBoards(v); dirty = true; } }); await sponsor.start();
+}
 $('login').addEventListener('click', () => account.open());
 $('logout').addEventListener('click', async () => { if (confirm('로그아웃할까요? 같은 브라우저의 다른 게임시리즈에서도 로그아웃됩니다.')) { await account.out(); if (!account.on()) goLobby(); } });
 if (!pcOnly) account.peek();
@@ -609,7 +622,7 @@ for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('clic
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && box.classList.contains('wide')) { if (playing()) setPaused(true); leaveFull(); return; }
   if (!replay && e.key === 'Escape' && !document.querySelector('dialog[open]') && match && !match.saved) { setPaused(!paused); return; }
-  if (!replay || $('list').open || e.metaKey || e.ctrlKey || e.altKey || e.target.matches?.('input[type=text]')) return;
+  if (!replay || document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey || e.target.matches?.('input[type=text]')) return;
   const f = replay.player.state.frame;
   const act = { ',': () => go(f - 1), '.': () => go(f + 1), ArrowLeft: () => go(f - FPS), ArrowRight: () => go(f + FPS) }[e.key];
   if (act) { e.preventDefault(); act(); } else if (e.key === ' ' && !e.target.matches?.('button, input[type=checkbox]')) { e.preventDefault(); setPlaying(!replay.playing); }
@@ -690,7 +703,7 @@ document.addEventListener('fullscreenchange', () => {
 new ResizeObserver(() => { renderer.resize(view.clientWidth, view.clientHeight, devicePixelRatio || 1); dirty = true; }).observe(view);
 renderer.resize(view.clientWidth || 1280, view.clientHeight || 720, devicePixelRatio || 1);
 if (pcOnly) { document.querySelector('main').hidden = true; $('pc-only').hidden = false; } else {
-  goLobby();
+  goLobby(); startPromo();
   requestAnimationFrame((t) => { last = t; loop(t); });
   if (query.has('r')) openShared(query.get('r'));
 }
