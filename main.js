@@ -420,7 +420,9 @@ async function openRecent(who) {
 $('rank-open').addEventListener('click', () => { $('name').value = cleanName($('name').value); try { store.setItem(NAME_KEY, $('name').value); } catch { /* 저장이 안 되면 다음에 다시 적으면 된다 */ } showRank(); });
 $('rank-start').addEventListener('click', playRank); $('rank-back').addEventListener('click', () => goLobby());
 for (const id of ['rank-table', 'board-open']) $(id).addEventListener('click', openBoard); $('board-back').addEventListener('click', paintBoard); $('close-board').addEventListener('click', () => $('board').close()); for (const b of $('board-tabs').children) b.addEventListener('click', () => (b.value === 'cheer' ? openCheer() : openSkill()));
-$('rank-join').addEventListener('click', async () => { $('rank-join').disabled = true; try { ranked = (await link.join(asking ? $('rank-wish').value.trim() : undefined)).view; if (onRank()) { paintRank('ready'); notice(''); } } catch (e) { notice(excuse(e)); } $('rank-join').disabled = false; });
+const wishBad = (say) => { text($('rank-wish-bad'), say); $('rank-wish').setAttribute('aria-invalid', String(!!say)); }; // 이름을 거절한 까닭은 이름 칸 바로 아래에 보인다
+$('rank-join').addEventListener('click', async () => { $('rank-join').disabled = true; wishBad(''); try { ranked = (await link.join(asking ? $('rank-wish').value.trim() : undefined)).view; if (onRank()) { paintRank('ready'); notice(''); } } catch (e) { if (asking && ['functions/invalid-argument', 'functions/already-exists'].includes(e?.code)) { notice(''); wishBad(excuse(e)); $('rank-wish').focus(); } else notice(excuse(e)); } $('rank-join').disabled = false; });
+$('rank-wish').addEventListener('input', () => wishBad(''));
 $('rank-clear').addEventListener('click', async () => {
   if (!confirm(link.online ? '랭킹을 그만둘까요? 레이팅, 경기 기록, 내 봇이 서버에서 모두 지워지며 되돌릴 수 없습니다. 다시 참가하는 것은 내일부터 할 수 있습니다.' : '시험판 랭킹 기록을 지울까요?')) return;
   try { await link.leave(); if (link.online) { goLobby(); notice('랭킹 기록과 봇을 모두 지웠습니다.'); } else loadRank(); } catch (e) { notice(excuse(e)); }

@@ -81,6 +81,8 @@ body.play:not(.paused):not(.training) #how { display: none; }
 #rank-more button { min-height: 0; padding: 2px; border: 0; background: none; color: var(--soft); font-size: 13px; text-decoration: underline; }
 #rank-need .main, #rank-agree .main { width: 100%; margin-top: 14px; min-height: 48px; font-size: 18px; }
 #rank-pick { text-align: left; } #rank-pick label { display: block; margin-bottom: 6px; font-weight: 800; } #rank-pick input { width: 100%; } #rank #rank-pick p { margin: 6px 0 8px; font-size: 13px; line-height: 1.45; } #verify-join { width: 100%; }
+#rank #rank-wish-bad { color: var(--red); font-size: 14px; font-weight: 800; } #rank #rank-wish-bad:empty { display: none; } #rank-wish[aria-invalid="true"] { border-color: var(--red); }
+#rank:has(#rank-agree:not([hidden])) { width: min(460px, 94%); }
 #rank-agree ul { margin: 10px 0 0; padding-left: 18px; text-align: left; font-size: 14px; line-height: 1.5; word-break: keep-all; }
 #rank-agree a { color: var(--sun); }
 #dev { margin-top: 12px; padding-top: 8px; border-top: 1px dashed var(--line); }
