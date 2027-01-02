@@ -69,7 +69,7 @@ body #stage.wide { position: fixed; inset: 0; width: 100% !important; height: 10
 #pick canvas { display: block; width: 100%; margin-bottom: 4px; }
 #pick button[aria-pressed="true"] { color: var(--ink); background: var(--sun); border-color: var(--sun); }
 #lobby .seg button { flex: 1; }
-#name { width: 100%; min-height: 44px; padding: 5px 12px; font: inherit; font-size: 18px; color: var(--text); background: var(--panel); border: 2px solid var(--line); border-radius: 9px; }
+#name, #rank-wish { width: 100%; min-height: 44px; padding: 5px 12px; font: inherit; font-size: 18px; color: var(--text); background: var(--panel); border: 2px solid var(--line); border-radius: 9px; }
 .tools { display: flex; gap: 6px; margin-top: 10px; }
 .tools button { min-height: 34px; padding: 3px 9px; font-size: 13px; }
 .tools button:first-child { flex: 1; }
@@ -80,6 +80,7 @@ body.play:not(.paused):not(.training) #how { display: none; }
 #rank-more { display: flex; justify-content: center; gap: 14px; margin-top: 10px; }
 #rank-more button { min-height: 0; padding: 2px; border: 0; background: none; color: var(--soft); font-size: 13px; text-decoration: underline; }
 #rank-need .main, #rank-agree .main { width: 100%; margin-top: 14px; min-height: 48px; font-size: 18px; }
+#rank-pick { text-align: left; } #rank-pick label { display: block; margin-bottom: 6px; font-weight: 800; } #rank-pick input { width: 100%; } #rank #rank-pick p { margin: 6px 0 8px; font-size: 13px; line-height: 1.45; } #verify-join { width: 100%; }
 #rank-agree ul { margin: 10px 0 0; padding-left: 18px; text-align: left; font-size: 14px; line-height: 1.5; word-break: keep-all; }
 #rank-agree a { color: var(--sun); }
 #dev { margin-top: 12px; padding-top: 8px; border-top: 1px dashed var(--line); }
@@ -106,6 +107,8 @@ body:not(.lobby) footer { display: none; }
 #board-items .row { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; width: 100%; padding: 7px 10px; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: inherit; font-variant-numeric: tabular-nums; }
 #board-items button.row:hover, #board-items button.row:focus-visible { background: var(--line); }
 #board-items .row.me { background: var(--sun); color: var(--ink); border-radius: 8px; font-weight: 800; }
+#board-items .who { display: flex; align-items: center; gap: 8px; min-width: 0; } #board-items .who > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag { flex: none; padding: 1px 8px; color: var(--ink); background: var(--mint); border-radius: 99px; font-size: 12px; font-weight: 800; } .tag.plain { color: var(--text); background: var(--line); } #board-items .me .tag.plain { color: var(--text); background: var(--ink); }
 #board-items .game { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
 #board-items .info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #board-items .info b { margin-right: 8px; } #board-items .info .won { color: var(--sun); }

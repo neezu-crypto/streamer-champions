@@ -277,7 +277,7 @@ function finishPersona(rec, id) {
 // 상대·시작값·점수는 서버가 정한다(rank-play.js). 일반 모드의 실력 점수·상대 순서와 섞지 않는다
 let link = null; let ranked = null; let rankBusy = false; // link 통로, ranked 마지막으로 받은 내 랭킹
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0');
-const SAY = ['failed-precondition', 'resource-exhausted', 'aborted', 'unavailable', 'permission-denied', 'not-found'].map((c) => `functions/${c}`);
+const SAY = ['failed-precondition', 'resource-exhausted', 'aborted', 'unavailable', 'permission-denied', 'not-found', 'invalid-argument', 'already-exists'].map((c) => `functions/${c}`);
 const excuse = (e) => (SAY.includes(e?.code) && /[가-힣]/.test(e.message) ? e.message : '서버와 연결하지 못했습니다. 인터넷을 확인하고 다시 해 주세요.');
 async function openLink() {
   if (link) return link;
@@ -286,7 +286,7 @@ async function openLink() {
   else link = createOnline(store, account.call);
   return link;
 }
-// 랭킹 화면은 셋 중 하나다: need 인증 필요, agree 참가 동의, ready 경기 가능. wait은 기다리는 중
+// 랭킹 화면은 셋 중 하나다: need 로그인 필요, agree 참가 동의, ready 경기 가능. wait은 기다리는 중
 function paintRank(mode) {
   const v = ranked; const ready = mode === 'ready';
   for (const id of ['rank-stage', 'rank-score', 'rank-dots', 'rank-info', 'rank-start']) $(id).hidden = !ready;
@@ -297,9 +297,9 @@ function paintRank(mode) {
   $('rank-dots').replaceChildren(...Array.from({ length: v.stage === 'full' ? 0 : v.stage === 'place' ? PLACE : FULL }, (_, i) => { const e = document.createElement('i'); e.className = i < v.done ? 'on' : ''; return e; }));
   text($('rank-info'), v.stage === 'place' ? `${PLACE}경기를 마치면 첫 레이팅과 내 봇이 생깁니다.` : v.stage === 'temp' ? `${v.wins}승 ${v.losses}패 · ${FULL - v.done}경기 더 하면 순위표에 들어갑니다.` : `${v.wins}승 ${v.losses}패 · ${v.place}위`);
   if (v.stage !== 'place') paintBot(v);
-  text($('rank-start'), v.stage === 'place' ? '배치경기 시작' : '경기 시작'); text($('rank-clear'), link.online ? '랭킹 그만두기' : '시험 기록 지우기');
+  text($('rank-start'), v.stage === 'place' ? '배치경기 시작' : '경기 시작'); text($('rank-clear'), link.online ? '랭킹 그만두기' : '시험 기록 지우기'); $('verify').hidden = !v.plain;
 }
-// 내 봇 전적. 내가 없는 동안 다른 스트리머가 내 봇과 싸운 결과다
+// 내 봇 전적. 내가 없는 동안 다른 참가자가 내 봇과 싸운 결과다
 let myBot = null; let botNews = null; const BOT_SEEN = 'streamer-duel:bot-seen';
 const tally = (w, l, d) => [w && `${w}승`, l && `${l}패`, d && `${d}무`].filter(Boolean).join(' ');
 // 지난번에 본 뒤로 늘어난 만큼. 이 브라우저에만 적어 두므로 서버를 더 부르지 않는다
@@ -315,7 +315,7 @@ function paintBot(v) {
   $('my-bot-sum').hidden = $('my-bot-bar').hidden = !n; $('my-bot-none').hidden = !!n;
   text($('my-bot-record'), tally(b?.w, b?.l, b?.d)); const rate = n ? Math.round((b.w + b.d / 2) / n * 100) : 0; text($('my-bot-rate'), `승률 ${rate}%`); $('my-bot-bar').firstElementChild.style.width = `${rate}%`;
   $('my-bot-new').hidden = !botNews; text($('my-bot-new'), `지난번 뒤로 ${botNews}`);
-  text($('my-bot-none'), !link.online ? '다른 사람과 싸운 전적은 서버에 연결했을 때만 나옵니다.' : b && !made ? '내 봇을 만들고 있습니다. 잠시 후 다시 열어 주세요.' : '아직 내 봇과 싸운 스트리머가 없습니다. 다른 스트리머가 랭킹전에서 내 봇을 만나면 결과가 여기에 나옵니다.');
+  text($('my-bot-none'), !link.online ? '다른 사람과 싸운 전적은 서버에 연결했을 때만 나옵니다.' : b && !made ? '내 봇을 만들고 있습니다. 잠시 후 다시 열어 주세요.' : '아직 내 봇과 싸운 참가자가 없습니다. 다른 참가자가 랭킹전에서 내 봇을 만나면 결과가 여기에 나옵니다.');
   $('my-bot-log').replaceChildren(...(b?.log || []).map((x) => {
     const li = cell('li', ''); const how = x.r === 1 ? '승' : x.r === 0 ? '패' : '무';
     li.append(cell('b', how, x.r === 1 ? 'won' : x.r === 0 ? 'lost' : ''), cell('span', x.name), cell('small', x.left ? '상대 기권' : agoOf(x.at))); return li;
@@ -325,18 +325,19 @@ function agoOf(at) {
   const m = Math.max(0, Math.floor((Date.now() - at) / 60_000)); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`;
 }
 const onRank = () => !match && !$('rank').hidden;
+let asking = false; let lapsed = false; // asking: 일반 유저라 이름을 정해야 한다. lapsed: 스트리머 인증이 풀렸다
 async function loadRank(say = '') {
   paintRank('wait');
   try {
     const r = await (await openLink()).load(); if (!onRank()) return;
-    if (r.agree) { text($('rank-name'), r.name); paintRank('agree'); return; }
+    if (r.agree) { asking = r.name === null; text($('rank-name'), r.name || ''); $('rank-as').hidden = asking; $('rank-pick').hidden = !asking; if (asking && !$('rank-wish').value) $('rank-wish').value = cleanName($('name').value).replace(/[^가-힣a-zA-Z0-9]/g, ''); paintRank('agree'); return; }
     ranked = r.view; myBot = r.bot || null; botNews = myBot ? countNews(ranked.id, myBot) : ''; paintRank('ready'); notice(r.left === null ? say : `끝내지 않은 랭킹전이 있어 진 것으로 셌습니다${r.left ? `(레이팅 ${signed(r.left)})` : ''}.`); $('rank-start').focus({ preventScroll: true });
-  } catch (e) { if (!onRank()) return; paintRank('need'); notice(e?.details?.need === 'verify' || e?.code === 'functions/unauthenticated' ? '' : excuse(e)); }
+  } catch (e) { if (!onRank()) return; paintRank('need'); lapsed = e?.details?.need === 'verify'; text($('login'), lapsed ? '스트리머 인증' : '로그인'); notice(e?.code === 'functions/unauthenticated' ? '' : excuse(e)); }
 }
 function showRank(say = '') {
   turn++;
   if (match) goLobby(); $('lobby').hidden = true; $('rank').hidden = false; notice(say);
-  if (home || account.on()) loadRank(say); else { paintRank('need'); account.open(); } // 인증을 마치면 이어서 연다
+  if (home || account.on()) loadRank(say); else { lapsed = false; text($('login'), '로그인'); paintRank('need'); account.open(); } // 로그인을 마치면 이어서 연다
 }
 async function playRank() {
   if (rankBusy) return;
@@ -382,14 +383,16 @@ function tab(v) { // 순위표의 두 갈래: skill 실력, cheer 후원, '' 갈
 }
 function openCheer() { text($('board-title'), '순위표'); $('board-back').hidden = true; tab('cheer'); sponsor.cheer(); if (!$('board').open) $('board').showModal(); }
 async function openSkill() { try { rows = link && !link.online ? (await link.board()).rows : await (await openFiles()).board(); if ($('board').open) paintBoard(); } catch { tab('skill'); $('board-items').replaceChildren(); text($('board-note'), '순위표를 불러오지 못했습니다. 잠시 후 다시 해 주세요.'); } }
+// 이름과 뱃지. 인증한 스트리머와 일반 로그인 유저를 구분한다
+function nameTag(x, me) { const e = cell('span', '', 'who'); e.append(cell('span', me ? `${x.name} (나)` : x.name), cell('small', x.plain ? '일반유저' : '스트리머', x.plain ? 'tag plain' : 'tag')); return e; }
 function paintBoard() {
   tab('skill');
   const need = onRank() && ranked ? Math.max(0, FULL - ranked.done) : 0;
   text($('board-title'), '순위표'); $('board-back').hidden = true;
-  text($('board-note'), rows.length ? `${need ? `나는 ${need}경기를 더 마치면 들어갑니다. ` : ''}이름을 누르면 최근 5경기를 볼 수 있습니다.` : `아직 순위에 오른 스트리머가 없습니다. 랭킹전 ${FULL}경기를 마치면 들어갑니다.`);
+  text($('board-note'), rows.length ? `${need ? `나는 ${need}경기를 더 마치면 들어갑니다. ` : ''}이름을 누르면 최근 5경기를 볼 수 있습니다.` : `아직 순위에 오른 사람이 없습니다. 랭킹전 ${FULL}경기를 마치면 들어갑니다.`);
   $('board-items').replaceChildren(...rows.map((x) => {
     const me = x.me || (!!ranked && x.id === ranked.id); const li = document.createElement('li'); const b = cell(x.id ? 'button' : 'div', '', `row${me ? ' me' : ''}`);
-    b.append(cell('span', `${x.place}위`), cell('span', me ? `${x.name} (나)` : x.name), cell('span', x.rating));
+    b.append(cell('span', `${x.place}위`), nameTag(x, me), cell('span', x.rating));
     if (x.id) { b.type = 'button'; b.addEventListener('click', () => openRecent(x)); } li.append(b); return li;
   }));
 }
@@ -405,7 +408,7 @@ async function openRecent(who) {
   text($('board-note'), list.length ? '끝까지 치른 랭킹전 가운데 최근 5경기입니다.' : '아직 볼 수 있는 경기가 없습니다.');
   $('board-items').replaceChildren(...list.map(({ at, foe, rec }) => {
     // 순위표에 없는 상대(임시이거나 그만둔 사람)는 이름을 밝히지 않는다
-    const him = foe ? rows.find((x) => x.id === foe) : null; const named = { ...rec, id: '', at, names: [who.name, foe ? (him ? `${him.name} 봇` : '스트리머 봇') : FIGHTERS[rec.chars[1]]?.name || '?'] };
+    const him = foe ? rows.find((x) => x.id === foe) : null; const named = { ...rec, id: '', at, names: [who.name, foe ? (him ? `${him.name} 봇` : '다른 참가자 봇') : FIGHTERS[rec.chars[1]]?.name || '?'] };
     const [a, b] = rec.result.wins; const won = rec.result.winner; const li = cell('li', '', 'game'); const info = cell('div', `${a} : ${b} `, 'info');
     info.prepend(cell('b', won === 0 ? '승' : won === 1 ? '패' : '무', won === 0 ? 'won' : '')); info.append(`· 상대 ${named.names[1]}`);
     info.append(cell('small', `${new Date(at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${Math.round(rec.frames / FPS)}초`));
@@ -417,7 +420,7 @@ async function openRecent(who) {
 $('rank-open').addEventListener('click', () => { $('name').value = cleanName($('name').value); try { store.setItem(NAME_KEY, $('name').value); } catch { /* 저장이 안 되면 다음에 다시 적으면 된다 */ } showRank(); });
 $('rank-start').addEventListener('click', playRank); $('rank-back').addEventListener('click', () => goLobby());
 for (const id of ['rank-table', 'board-open']) $(id).addEventListener('click', openBoard); $('board-back').addEventListener('click', paintBoard); $('close-board').addEventListener('click', () => $('board').close()); for (const b of $('board-tabs').children) b.addEventListener('click', () => (b.value === 'cheer' ? openCheer() : openSkill()));
-$('rank-join').addEventListener('click', async () => { $('rank-join').disabled = true; try { ranked = (await link.join()).view; if (onRank()) { paintRank('ready'); notice(''); } } catch (e) { notice(excuse(e)); } $('rank-join').disabled = false; });
+$('rank-join').addEventListener('click', async () => { $('rank-join').disabled = true; try { ranked = (await link.join(asking ? $('rank-wish').value.trim() : undefined)).view; if (onRank()) { paintRank('ready'); notice(''); } } catch (e) { notice(excuse(e)); } $('rank-join').disabled = false; });
 $('rank-clear').addEventListener('click', async () => {
   if (!confirm(link.online ? '랭킹을 그만둘까요? 레이팅, 경기 기록, 내 봇이 서버에서 모두 지워지며 되돌릴 수 없습니다. 다시 참가하는 것은 내일부터 할 수 있습니다.' : '시험판 랭킹 기록을 지울까요?')) return;
   try { await link.leave(); if (link.online) { goLobby(); notice('랭킹 기록과 봇을 모두 지웠습니다.'); } else loadRank(); } catch (e) { notice(excuse(e)); }
@@ -581,7 +584,7 @@ $('lobby').addEventListener('submit', (e) => {
   afterTutorial = null; if (learned) play(mine, myName(), flip); else startTutorial();
 });
 const account = createAccount(store, ({ on, canOut, busy, say, done }) => {
-  text($('login-state'), say || '랭킹 모드는 인증한 스트리머만 할 수 있습니다.');
+  text($('login-state'), say || '랭킹 모드는 로그인하면 누구나 할 수 있습니다.');
   $('login').disabled = busy; $('logout').hidden = !on || !canOut; if (done && onRank()) loadRank();
 });
 // 스트리머 홍보. 못 받아도 게임은 그대로 된다. ?promo는 이 컴퓨터에서만 쓰는 가짜 서버
@@ -590,7 +593,7 @@ async function startPromo() {
   const fake = home && query.has('promo') ? await import('./test/fake-promo.js') : null;
   sponsor = createPromo({ store, account: fake ? fake.account : account, load: fake ? fake.load : async () => (await openFiles()).promo(), excuse, openCheer, idle: () => !playing(), onWall: (v) => { renderer.setBoards(v); dirty = true; } }); await sponsor.start();
 }
-$('login').addEventListener('click', () => account.open());
+$('login').addEventListener('click', () => (lapsed ? account.verify() : account.open())); for (const id of ['verify', 'verify-join']) $(id).addEventListener('click', () => account.verify());
 $('logout').addEventListener('click', async () => { if (confirm('로그아웃할까요? 같은 브라우저의 다른 게임시리즈에서도 로그아웃됩니다.')) { await account.out(); if (!account.on()) goLobby(); } });
 if (!pcOnly) account.peek();
 $('skip').addEventListener('click', endTutorial);

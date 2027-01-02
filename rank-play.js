@@ -17,7 +17,7 @@ export function createOnline(store, call) {
   return {
     online: true,
     async load() { const q = held(); if (q) { try { await send(q); } catch (e) { if (held()) throw e; } } return call({ action: 'state' }); },
-    join: () => call({ action: 'join', agreed: true }),
+    join: (name) => call({ action: 'join', agreed: true, ...(name === undefined ? {} : { name }) }),
     async begin(ch, flip) {
       const { game: g, left } = await call({ action: 'begin', ch, flip, version: RANK_VERSION }); game = g;
       return { seed: g.seed, foe: { ch: g.foe, level: g.level, name: g.base ? FIGHTERS[g.name].name : `${g.name} 봇`, rating: g.rating }, left };
